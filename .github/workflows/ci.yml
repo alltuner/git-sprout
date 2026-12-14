@@ -14,7 +14,6 @@ env:
 
 jobs:
   rust:
-    if: github.actor != 'github-actions[bot]'
     strategy:
       fail-fast: false
       matrix:
