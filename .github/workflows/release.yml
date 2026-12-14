@@ -11,8 +11,7 @@ on:
         type: string
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 # Serialize release runs so back-to-back releases queue instead of contending
 # for the runner pool. cancel-in-progress stays false: an in-flight publish must
@@ -24,6 +23,10 @@ concurrency:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     outputs:
       # release-please prefixes every output with the package path when it is driven
       # by a manifest, even for a single package. The unprefixed names are always
@@ -261,6 +264,8 @@ jobs:
     needs: resolve-tag
     if: needs.resolve-tag.outputs.tag != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
