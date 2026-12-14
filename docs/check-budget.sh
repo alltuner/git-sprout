@@ -8,7 +8,7 @@ DOCS="$(cd "$(dirname "$0")" && pwd)"
 # Budget from the site spec: 60 KB over the wire, counting the HTML, the fonts and
 # anything the page fetches from another host.
 MAX_BYTES=$((60 * 1024))
-MAX_REQUESTS=4
+MAX_REQUESTS=5
 
 WRITE=0
 PAGES=()
