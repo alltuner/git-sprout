@@ -1,25 +1,14 @@
 {
   "quality": {
-    "unsettled_sides": [
-      "kernel.sprout",
-      "same-commit.git",
-      "same-commit.sprout"
-    ],
-    "unstable_sides": [
-      "same-commit.git",
-      "same-commit.sprout",
-      "cross-commit.git",
-      "cross-commit.sprout",
-      "no-match.git",
-      "no-match.sprout"
-    ],
-    "trustworthy": false
+    "unsettled_sides": [],
+    "unstable_sides": [],
+    "trustworthy": true
   },
   "schema_version": 1,
-  "generated_at": "2026-08-19T13:39:31+00:00",
-  "provisional": true,
-  "baseline_only": true,
-  "differential_verified": false,
+  "generated_at": "2026-12-14T14:09:48+00:00",
+  "provisional": false,
+  "baseline_only": false,
+  "differential_verified": true,
   "runs_per_side": 5,
   "units": {
     "time_s": "seconds of wall clock",
@@ -31,40 +20,40 @@
   },
   "tool": {
     "name": "git-sprout",
-    "path": null,
-    "version": null
+    "path": "/Users/dpoblador/repos/alltuner/oss/git-sprout/.claude/worktrees/agent-a79d891b9905925cf/target/release/git-sprout",
+    "version": "git-sprout 0.1.6"
   },
   "machine": {
-    "cpu": "Apple M2",
-    "cores": 8,
-    "os": "macOS 26.6.1",
-    "kernel": "Darwin 25.6.0",
+    "cpu": "Apple M4 Pro",
+    "cores": 12,
+    "os": "macOS 27.0.1",
+    "kernel": "Darwin 27.0.0",
     "arch": "arm64",
-    "git_version": "git version 2.55.0",
+    "git_version": "git version 2.54.0 (Apple Git-157)",
     "filesystem": "apfs",
-    "scratch_path": "/Users/dpoblador/.cache/git-sprout-bench"
+    "scratch_path": "/tmp/sprout-bench-cache"
   },
   "scenarios": [
     {
       "id": "kernel",
-      "provisional": true,
+      "provisional": false,
       "title": "Linux kernel shallow clone",
       "status": "ok",
       "skip_reason": null,
       "machine": {
-        "cpu": "Apple M2",
-        "cores": 8,
-        "os": "macOS 26.6.1",
-        "kernel": "Darwin 25.6.0",
+        "cpu": "Apple M4 Pro",
+        "cores": 12,
+        "os": "macOS 27.0.1",
+        "kernel": "Darwin 27.0.0",
         "arch": "arm64",
-        "git_version": "git version 2.55.0",
+        "git_version": "git version 2.54.0 (Apple Git-157)",
         "filesystem": "apfs",
-        "scratch_path": "/Users/dpoblador/.cache/git-sprout-bench"
+        "scratch_path": "/tmp/sprout-bench-cache"
       },
       "fixture": {
-        "tracked_files": 95056,
-        "logical_bytes": 1617607577,
-        "source_commit": "bd5f485f3f026225b86573e559af0b7254ef4184",
+        "tracked_files": 97398,
+        "logical_bytes": 1677981763,
+        "source_commit": "0c2bc7e77f8a46125d6da37a048612fe7dd4be24",
         "target_commitish": "HEAD",
         "filesystem": "apfs"
       },
@@ -77,156 +66,155 @@
             "add",
             "-b",
             "bench-kernel-git-1",
-            "/Users/dpoblador/.cache/git-sprout-bench/wt-kernel-git-1"
+            "/tmp/sprout-bench-cache/wt-kernel-git-1"
           ],
-          "cwd": "/Users/dpoblador/.cache/git-sprout-bench/linux",
+          "cwd": "/tmp/sprout-bench-cache/linux",
           "runs": 5,
           "time_s": {
-            "median": 20.1024,
-            "min": 17.9091,
-            "max": 35.4795,
+            "median": 7.7468,
+            "min": 7.6572,
+            "max": 7.8951,
             "samples": [
-              35.4795,
-              20.1024,
-              18.4098,
-              21.122,
-              17.9091
+              7.6572,
+              7.7192,
+              7.8951,
+              7.7468,
+              7.7613
             ]
           },
           "disk_mb": {
-            "median": 1827.04,
-            "min": 1818.12,
-            "max": 1847.18,
+            "median": 1883.25,
+            "min": 1877.79,
+            "max": 1885.93,
             "samples": [
-              1828.25,
-              1821.39,
-              1818.12,
-              1847.18,
-              1827.04
+              1883.25,
+              1885.93,
+              1885.17,
+              1880.33,
+              1877.79
             ]
           },
           "first_status_s": {
-            "median": 0.728,
-            "min": 0.2882,
-            "max": 1.7509,
+            "median": 0.4085,
+            "min": 0.3474,
+            "max": 0.6617,
             "samples": [
-              1.7509,
-              0.728,
-              0.524,
-              0.9609,
-              0.2882
+              0.6617,
+              0.3878,
+              0.3474,
+              0.4085,
+              0.4429
             ]
           },
-          "tree_oid": "92b9cabbbefe9b8cee634769676b9b97238cdfc7",
+          "tree_oid": "3e20b27624a6218105eb4e1d129a85b59702598d",
           "dirty_paths": 13,
           "unsettled_runs": 0,
           "stable": true,
           "load_avg": {
-            "median": 11.54,
-            "min": 10.17,
-            "max": 15.02,
+            "median": 11.33,
+            "min": 8.67,
+            "max": 15.11,
             "samples": [
-              10.17,
-              10.27,
-              11.54,
-              15.02,
-              11.98
+              15.11,
+              11.5,
+              11.33,
+              9.26,
+              8.67
             ]
           }
         },
         "sprout": {
-          "tool": "git worktree add",
+          "tool": "git sprout add",
           "command": [
-            "git",
-            "worktree",
+            "/Users/dpoblador/repos/alltuner/oss/git-sprout/.claude/worktrees/agent-a79d891b9905925cf/target/release/git-sprout",
             "add",
             "-b",
             "bench-kernel-sprout-1",
-            "/Users/dpoblador/.cache/git-sprout-bench/wt-kernel-sprout-1"
+            "/tmp/sprout-bench-cache/wt-kernel-sprout-1"
           ],
-          "cwd": "/Users/dpoblador/.cache/git-sprout-bench/linux",
+          "cwd": "/tmp/sprout-bench-cache/linux",
           "runs": 5,
           "time_s": {
-            "median": 19.3939,
-            "min": 14.2109,
-            "max": 24.054,
+            "median": 4.5444,
+            "min": 4.4479,
+            "max": 4.65,
             "samples": [
-              23.4988,
-              14.2109,
-              17.2586,
-              19.3939,
-              24.054
+              4.5444,
+              4.5523,
+              4.65,
+              4.4479,
+              4.4763
             ]
           },
           "disk_mb": {
-            "median": 1821.0,
-            "min": 1812.52,
-            "max": 3660.8,
+            "median": 45.34,
+            "min": 43.17,
+            "max": 45.54,
             "samples": [
-              1821.0,
-              1812.52,
-              1818.57,
-              3660.8,
-              2549.54
+              45.12,
+              43.17,
+              45.54,
+              45.34,
+              45.53
             ]
           },
           "first_status_s": {
-            "median": 0.9072,
-            "min": 0.4044,
-            "max": 2.6349,
+            "median": 0.3047,
+            "min": 0.3032,
+            "max": 0.318,
             "samples": [
-              0.4044,
-              0.5291,
-              0.9072,
-              2.6349,
-              1.6888
+              0.318,
+              0.3047,
+              0.3044,
+              0.3032,
+              0.3047
             ]
           },
-          "tree_oid": "92b9cabbbefe9b8cee634769676b9b97238cdfc7",
+          "tree_oid": "3e20b27624a6218105eb4e1d129a85b59702598d",
           "dirty_paths": 13,
-          "unsettled_runs": 3,
+          "unsettled_runs": 0,
           "stable": true,
           "load_avg": {
-            "median": 7.76,
-            "min": 5.9,
-            "max": 9.98,
+            "median": 5.92,
+            "min": 5.77,
+            "max": 7.38,
             "samples": [
-              9.98,
-              8.63,
-              7.76,
-              7.04,
-              5.9
+              7.38,
+              6.45,
+              5.77,
+              5.81,
+              5.92
             ]
           }
         }
       },
       "comparison": {
-        "time_ratio": 1.037,
-        "disk_ratio": 1.003,
+        "time_ratio": 1.705,
+        "disk_ratio": 41.536,
         "tree_oid_match": true,
         "dirty_paths_match": true
       }
     },
     {
       "id": "same-commit",
-      "provisional": true,
+      "provisional": false,
       "title": "Worktree at the same commit",
       "status": "ok",
       "skip_reason": null,
       "machine": {
-        "cpu": "Apple M2",
-        "cores": 8,
-        "os": "macOS 26.6.1",
-        "kernel": "Darwin 25.6.0",
+        "cpu": "Apple M4 Pro",
+        "cores": 12,
+        "os": "macOS 27.0.1",
+        "kernel": "Darwin 27.0.0",
         "arch": "arm64",
-        "git_version": "git version 2.55.0",
+        "git_version": "git version 2.54.0 (Apple Git-157)",
         "filesystem": "apfs",
-        "scratch_path": "/Users/dpoblador/.cache/git-sprout-bench"
+        "scratch_path": "/tmp/sprout-bench-cache"
       },
       "fixture": {
         "tracked_files": 2000,
         "logical_bytes": 262144000,
-        "source_commit": "09abcd6d43d1a1fd1648a12ef61ed6f58f628df6",
+        "source_commit": "0f8a17927df8aa3db0cd4b7b3509023dd5443ef3",
         "target_commitish": "HEAD",
         "filesystem": "apfs"
       },
@@ -239,156 +227,155 @@
             "add",
             "-b",
             "bench-same-commit-git-1",
-            "/Users/dpoblador/.cache/git-sprout-bench/scratch/same-commit/wt-same-commit-git-1"
+            "/tmp/sprout-bench-cache/scratch/same-commit/wt-same-commit-git-1"
           ],
-          "cwd": "/Users/dpoblador/.cache/git-sprout-bench/scratch/same-commit/repo",
+          "cwd": "/tmp/sprout-bench-cache/scratch/same-commit/repo",
           "runs": 5,
           "time_s": {
-            "median": 1.1022,
-            "min": 0.3148,
-            "max": 1.3449,
+            "median": 0.2448,
+            "min": 0.2428,
+            "max": 0.2464,
             "samples": [
-              1.1755,
-              1.1022,
-              0.3148,
-              1.3449,
-              0.495
+              0.2461,
+              0.2448,
+              0.2464,
+              0.2433,
+              0.2428
             ]
           },
           "disk_mb": {
-            "median": 251.42,
-            "min": 251.09,
-            "max": 2180.46,
+            "median": 251.14,
+            "min": 251.1,
+            "max": 251.18,
             "samples": [
-              2180.46,
-              251.42,
-              252.41,
-              251.09,
-              251.29
+              251.18,
+              251.17,
+              251.1,
+              251.14,
+              251.11
             ]
           },
           "first_status_s": {
-            "median": 0.6832,
-            "min": 0.0226,
-            "max": 1.3229,
+            "median": 0.4212,
+            "min": 0.4191,
+            "max": 0.4216,
             "samples": [
-              0.9399,
-              0.0226,
-              0.6832,
-              0.2224,
-              1.3229
+              0.4212,
+              0.4212,
+              0.4216,
+              0.4196,
+              0.4191
             ]
           },
-          "tree_oid": "77e8b8f18ab1c2b4ab244b949ce93ed5bce55147",
+          "tree_oid": "3a3f9ac6289426774cadc46fff59cd0bc61f8254",
           "dirty_paths": 0,
-          "unsettled_runs": 1,
-          "stable": false,
+          "unsettled_runs": 0,
+          "stable": true,
           "load_avg": {
-            "median": 5.12,
-            "min": 4.83,
-            "max": 6.7,
+            "median": 4.64,
+            "min": 4.43,
+            "max": 4.87,
             "samples": [
-              5.12,
-              4.83,
-              4.83,
-              6.7,
-              6.17
+              4.87,
+              4.64,
+              4.64,
+              4.43,
+              4.48
             ]
           }
         },
         "sprout": {
-          "tool": "git worktree add",
+          "tool": "git sprout add",
           "command": [
-            "git",
-            "worktree",
+            "/Users/dpoblador/repos/alltuner/oss/git-sprout/.claude/worktrees/agent-a79d891b9905925cf/target/release/git-sprout",
             "add",
             "-b",
             "bench-same-commit-sprout-1",
-            "/Users/dpoblador/.cache/git-sprout-bench/scratch/same-commit/wt-same-commit-sprout-1"
+            "/tmp/sprout-bench-cache/scratch/same-commit/wt-same-commit-sprout-1"
           ],
-          "cwd": "/Users/dpoblador/.cache/git-sprout-bench/scratch/same-commit/repo",
+          "cwd": "/tmp/sprout-bench-cache/scratch/same-commit/repo",
           "runs": 5,
           "time_s": {
-            "median": 1.1008,
-            "min": 0.3242,
-            "max": 2.3489,
+            "median": 0.3205,
+            "min": 0.3136,
+            "max": 0.3222,
             "samples": [
-              0.5708,
-              2.3489,
-              1.157,
-              1.1008,
-              0.3242
+              0.3205,
+              0.3222,
+              0.3136,
+              0.3206,
+              0.3186
             ]
           },
           "disk_mb": {
-            "median": 251.22,
-            "min": -486.37,
-            "max": 862.5,
+            "median": 0.84,
+            "min": 0.47,
+            "max": 4.98,
             "samples": [
-              252.92,
-              862.5,
-              -486.37,
-              251.22,
-              251.1
+              0.47,
+              0.91,
+              0.84,
+              4.98,
+              0.8
             ]
           },
           "first_status_s": {
-            "median": 0.7395,
-            "min": 0.5337,
-            "max": 1.7671,
+            "median": 0.0129,
+            "min": 0.0129,
+            "max": 0.0144,
             "samples": [
-              1.7671,
-              0.9099,
-              0.7395,
-              0.5337,
-              0.6979
+              0.0129,
+              0.0129,
+              0.0137,
+              0.0144,
+              0.0129
             ]
           },
-          "tree_oid": "77e8b8f18ab1c2b4ab244b949ce93ed5bce55147",
+          "tree_oid": "3a3f9ac6289426774cadc46fff59cd0bc61f8254",
           "dirty_paths": 0,
-          "unsettled_runs": 2,
-          "stable": false,
+          "unsettled_runs": 0,
+          "stable": true,
           "load_avg": {
-            "median": 5.96,
-            "min": 5.5,
-            "max": 6.16,
+            "median": 3.87,
+            "min": 3.5,
+            "max": 4.12,
             "samples": [
-              6.16,
-              5.5,
-              6.13,
-              5.96,
-              5.72
+              4.12,
+              4.12,
+              3.87,
+              3.72,
+              3.5
             ]
           }
         }
       },
       "comparison": {
-        "time_ratio": 1.001,
-        "disk_ratio": 1.001,
+        "time_ratio": 0.764,
+        "disk_ratio": 298.976,
         "tree_oid_match": true,
         "dirty_paths_match": true
       }
     },
     {
       "id": "cross-commit",
-      "provisional": true,
+      "provisional": false,
       "title": "Source checkout six paths behind the target",
       "status": "ok",
       "skip_reason": null,
       "machine": {
-        "cpu": "Apple M2",
-        "cores": 8,
-        "os": "macOS 26.6.1",
-        "kernel": "Darwin 25.6.0",
+        "cpu": "Apple M4 Pro",
+        "cores": 12,
+        "os": "macOS 27.0.1",
+        "kernel": "Darwin 27.0.0",
         "arch": "arm64",
-        "git_version": "git version 2.55.0",
+        "git_version": "git version 2.54.0 (Apple Git-157)",
         "filesystem": "apfs",
-        "scratch_path": "/Users/dpoblador/.cache/git-sprout-bench"
+        "scratch_path": "/tmp/sprout-bench-cache"
       },
       "fixture": {
         "tracked_files": 3000,
         "logical_bytes": 196608000,
-        "source_commit": "1a2610e0a24258d530a55d423ed5ef4d5c0bb970",
+        "source_commit": "78212d85cbabdee455e9b35a0d26c229fd29f731",
         "target_commitish": "feature",
         "filesystem": "apfs"
       },
@@ -401,158 +388,157 @@
             "add",
             "-b",
             "bench-cross-commit-git-1",
-            "/Users/dpoblador/.cache/git-sprout-bench/scratch/cross-commit/wt-cross-commit-git-1",
+            "/tmp/sprout-bench-cache/scratch/cross-commit/wt-cross-commit-git-1",
             "feature"
           ],
-          "cwd": "/Users/dpoblador/.cache/git-sprout-bench/scratch/cross-commit/repo",
+          "cwd": "/tmp/sprout-bench-cache/scratch/cross-commit/repo",
           "runs": 5,
           "time_s": {
-            "median": 0.411,
-            "min": 0.3504,
-            "max": 0.9247,
+            "median": 0.2629,
+            "min": 0.2619,
+            "max": 0.2649,
             "samples": [
-              0.9247,
-              0.8817,
-              0.4043,
-              0.411,
-              0.3504
+              0.2649,
+              0.2642,
+              0.2629,
+              0.2619,
+              0.2623
             ]
           },
           "disk_mb": {
-            "median": 189.16,
-            "min": 184.04,
-            "max": 191.89,
+            "median": 189.13,
+            "min": 189.07,
+            "max": 189.26,
             "samples": [
-              184.04,
-              191.89,
-              190.28,
-              189.16,
-              184.07
+              189.17,
+              189.08,
+              189.13,
+              189.26,
+              189.07
             ]
           },
           "first_status_s": {
-            "median": 0.578,
-            "min": 0.5631,
-            "max": 1.7182,
+            "median": 0.3384,
+            "min": 0.1907,
+            "max": 0.3397,
             "samples": [
-              0.931,
-              1.7182,
-              0.578,
-              0.5639,
-              0.5631
+              0.3397,
+              0.3397,
+              0.3375,
+              0.3384,
+              0.1907
             ]
           },
-          "tree_oid": "1bf71eab243194024860d5211c9f2e2854da3c47",
+          "tree_oid": "9be367fe753cc41cc561d51c66f01497e79d43ee",
           "dirty_paths": 0,
           "unsettled_runs": 0,
-          "stable": false,
+          "stable": true,
           "load_avg": {
-            "median": 6.24,
-            "min": 5.69,
-            "max": 6.59,
+            "median": 3.25,
+            "min": 3.23,
+            "max": 3.66,
             "samples": [
-              6.24,
-              6.59,
-              6.38,
-              6.19,
-              5.69
+              3.66,
+              3.36,
+              3.25,
+              3.25,
+              3.23
             ]
           }
         },
         "sprout": {
-          "tool": "git worktree add",
+          "tool": "git sprout add",
           "command": [
-            "git",
-            "worktree",
+            "/Users/dpoblador/repos/alltuner/oss/git-sprout/.claude/worktrees/agent-a79d891b9905925cf/target/release/git-sprout",
             "add",
             "-b",
             "bench-cross-commit-sprout-1",
-            "/Users/dpoblador/.cache/git-sprout-bench/scratch/cross-commit/wt-cross-commit-sprout-1",
+            "/tmp/sprout-bench-cache/scratch/cross-commit/wt-cross-commit-sprout-1",
             "feature"
           ],
-          "cwd": "/Users/dpoblador/.cache/git-sprout-bench/scratch/cross-commit/repo",
+          "cwd": "/tmp/sprout-bench-cache/scratch/cross-commit/repo",
           "runs": 5,
           "time_s": {
-            "median": 0.4116,
-            "min": 0.369,
-            "max": 1.0802,
+            "median": 0.3721,
+            "min": 0.3688,
+            "max": 0.3885,
             "samples": [
-              0.369,
-              0.4116,
-              1.0802,
-              0.4225,
-              0.3899
+              0.3721,
+              0.3739,
+              0.3707,
+              0.3688,
+              0.3885
             ]
           },
           "disk_mb": {
-            "median": 190.25,
-            "min": 189.11,
-            "max": 389.49,
+            "median": 1.7,
+            "min": 1.66,
+            "max": 2.72,
             "samples": [
-              190.25,
-              191.84,
-              389.49,
-              189.16,
-              189.11
+              1.66,
+              1.7,
+              2.72,
+              1.8,
+              1.7
             ]
           },
           "first_status_s": {
-            "median": 0.4963,
-            "min": 0.2655,
-            "max": 1.1702,
+            "median": 0.0162,
+            "min": 0.0153,
+            "max": 0.017,
             "samples": [
-              1.0804,
-              0.2927,
-              0.4963,
-              0.2655,
-              1.1702
+              0.017,
+              0.016,
+              0.0153,
+              0.0163,
+              0.0162
             ]
           },
-          "tree_oid": "1bf71eab243194024860d5211c9f2e2854da3c47",
+          "tree_oid": "9be367fe753cc41cc561d51c66f01497e79d43ee",
           "dirty_paths": 0,
           "unsettled_runs": 0,
-          "stable": false,
+          "stable": true,
           "load_avg": {
-            "median": 5.61,
-            "min": 5.56,
-            "max": 5.84,
+            "median": 3.12,
+            "min": 2.87,
+            "max": 3.21,
             "samples": [
-              5.56,
-              5.67,
-              5.56,
-              5.84,
-              5.61
+              3.21,
+              3.21,
+              3.12,
+              2.87,
+              2.87
             ]
           }
         }
       },
       "comparison": {
-        "time_ratio": 0.999,
-        "disk_ratio": 0.994,
+        "time_ratio": 0.707,
+        "disk_ratio": 111.253,
         "tree_oid_match": true,
         "dirty_paths_match": true
       }
     },
     {
       "id": "no-match",
-      "provisional": true,
+      "provisional": false,
       "title": "No path shared with the source checkout",
       "status": "ok",
       "skip_reason": null,
       "machine": {
-        "cpu": "Apple M2",
-        "cores": 8,
-        "os": "macOS 26.6.1",
-        "kernel": "Darwin 25.6.0",
+        "cpu": "Apple M4 Pro",
+        "cores": 12,
+        "os": "macOS 27.0.1",
+        "kernel": "Darwin 27.0.0",
         "arch": "arm64",
-        "git_version": "git version 2.55.0",
+        "git_version": "git version 2.54.0 (Apple Git-157)",
         "filesystem": "apfs",
-        "scratch_path": "/Users/dpoblador/.cache/git-sprout-bench"
+        "scratch_path": "/tmp/sprout-bench-cache"
       },
       "fixture": {
         "tracked_files": 2000,
         "logical_bytes": 262144000,
-        "source_commit": "470bc24bbfe29cd19cb70cd6ad7b7c98d23427e5",
+        "source_commit": "8736f121b62b75de754b4b46b7390f2429d31c24",
         "target_commitish": "rewritten",
         "filesystem": "apfs"
       },
@@ -565,170 +551,135 @@
             "add",
             "-b",
             "bench-no-match-git-1",
-            "/Users/dpoblador/.cache/git-sprout-bench/scratch/no-match/wt-no-match-git-1",
+            "/tmp/sprout-bench-cache/scratch/no-match/wt-no-match-git-1",
             "rewritten"
           ],
-          "cwd": "/Users/dpoblador/.cache/git-sprout-bench/scratch/no-match/repo",
+          "cwd": "/tmp/sprout-bench-cache/scratch/no-match/repo",
           "runs": 5,
           "time_s": {
-            "median": 0.3856,
-            "min": 0.327,
-            "max": 0.7085,
+            "median": 0.2448,
+            "min": 0.2381,
+            "max": 0.2683,
             "samples": [
-              0.7085,
-              0.3856,
-              0.327,
-              0.39,
-              0.3599
+              0.2683,
+              0.2493,
+              0.2404,
+              0.2448,
+              0.2381
             ]
           },
           "disk_mb": {
-            "median": 251.14,
-            "min": 250.67,
-            "max": 251.32,
+            "median": 251.15,
+            "min": 251.01,
+            "max": 251.16,
             "samples": [
-              250.67,
-              251.14,
-              251.32,
-              251.1,
-              251.16
+              251.01,
+              251.15,
+              251.16,
+              251.15,
+              251.09
             ]
           },
           "first_status_s": {
-            "median": 0.7081,
-            "min": 0.0286,
-            "max": 0.7227,
+            "median": 0.4169,
+            "min": 0.0494,
+            "max": 0.4202,
             "samples": [
-              0.2609,
-              0.0286,
-              0.7135,
-              0.7227,
-              0.7081
+              0.4169,
+              0.4202,
+              0.417,
+              0.4151,
+              0.0494
             ]
           },
-          "tree_oid": "1dc43ac14ff1750e81691c548b21f62e5b52d85e",
+          "tree_oid": "8e8c4dc14d1a2f82b1e7b53ad75c3e32d157118d",
           "dirty_paths": 0,
           "unsettled_runs": 0,
-          "stable": false,
+          "stable": true,
           "load_avg": {
-            "median": 10.57,
-            "min": 9.88,
-            "max": 11.23,
+            "median": 2.94,
+            "min": 2.94,
+            "max": 3.02,
             "samples": [
-              10.9,
-              11.23,
-              10.57,
-              9.88,
-              9.88
+              2.94,
+              2.94,
+              3.02,
+              2.94,
+              2.94
             ]
           }
         },
         "sprout": {
-          "tool": "git worktree add",
+          "tool": "git sprout add",
           "command": [
-            "git",
-            "worktree",
+            "/Users/dpoblador/repos/alltuner/oss/git-sprout/.claude/worktrees/agent-a79d891b9905925cf/target/release/git-sprout",
             "add",
             "-b",
             "bench-no-match-sprout-1",
-            "/Users/dpoblador/.cache/git-sprout-bench/scratch/no-match/wt-no-match-sprout-1",
+            "/tmp/sprout-bench-cache/scratch/no-match/wt-no-match-sprout-1",
             "rewritten"
           ],
-          "cwd": "/Users/dpoblador/.cache/git-sprout-bench/scratch/no-match/repo",
+          "cwd": "/tmp/sprout-bench-cache/scratch/no-match/repo",
           "runs": 5,
           "time_s": {
-            "median": 0.5965,
-            "min": 0.3547,
-            "max": 1.8113,
+            "median": 0.436,
+            "min": 0.43,
+            "max": 0.5255,
             "samples": [
-              0.5965,
-              0.3547,
-              0.37,
-              1.3382,
-              1.8113
+              0.436,
+              0.43,
+              0.5255,
+              0.4388,
+              0.4324
             ]
           },
           "disk_mb": {
-            "median": 252.58,
-            "min": 251.25,
-            "max": 1904.05,
+            "median": 251.14,
+            "min": 224.0,
+            "max": 251.3,
             "samples": [
-              251.25,
-              252.58,
-              251.35,
-              1904.05,
-              396.92
+              251.14,
+              251.22,
+              251.3,
+              251.11,
+              224.0
             ]
           },
           "first_status_s": {
-            "median": 0.7055,
-            "min": 0.0969,
-            "max": 1.2716,
+            "median": 0.4184,
+            "min": 0.1904,
+            "max": 0.4245,
             "samples": [
-              0.4805,
-              1.2716,
-              0.7055,
-              0.0969,
-              0.9541
+              0.4184,
+              0.4245,
+              0.4164,
+              0.4195,
+              0.1904
             ]
           },
-          "tree_oid": "1dc43ac14ff1750e81691c548b21f62e5b52d85e",
+          "tree_oid": "8e8c4dc14d1a2f82b1e7b53ad75c3e32d157118d",
           "dirty_paths": 0,
           "unsettled_runs": 0,
-          "stable": false,
+          "stable": true,
           "load_avg": {
-            "median": 9.11,
-            "min": 7.27,
-            "max": 9.58,
+            "median": 2.89,
+            "min": 2.79,
+            "max": 3.05,
             "samples": [
-              9.58,
-              9.29,
-              9.11,
-              7.27,
-              9.01
+              2.94,
+              2.79,
+              2.88,
+              3.05,
+              2.89
             ]
           }
         }
       },
       "comparison": {
-        "time_ratio": 0.646,
-        "disk_ratio": 0.994,
+        "time_ratio": 0.561,
+        "disk_ratio": 1.0,
         "tree_oid_match": true,
         "dirty_paths_match": true
-      }
-    },
-    {
-      "id": "btrfs",
-      "provisional": true,
-      "title": "btrfs",
-      "status": "skipped",
-      "skip_reason": "btrfs requires Linux; this run was on Darwin arm64",
-      "machine": {
-        "cpu": "Apple M2",
-        "cores": 8,
-        "os": "macOS 26.6.1",
-        "kernel": "Darwin 25.6.0",
-        "arch": "arm64",
-        "git_version": "git version 2.55.0",
-        "filesystem": "apfs",
-        "scratch_path": "/Users/dpoblador/.cache/git-sprout-bench"
-      }
-    },
-    {
-      "id": "ext4",
-      "provisional": true,
-      "title": "ext4",
-      "status": "skipped",
-      "skip_reason": "ext4 requires Linux; this run was on Darwin arm64",
-      "machine": {
-        "cpu": "Apple M2",
-        "cores": 8,
-        "os": "macOS 26.6.1",
-        "kernel": "Darwin 25.6.0",
-        "arch": "arm64",
-        "git_version": "git version 2.55.0",
-        "filesystem": "apfs",
-        "scratch_path": "/Users/dpoblador/.cache/git-sprout-bench"
       }
     }
   ]
