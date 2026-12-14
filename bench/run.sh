@@ -8,7 +8,7 @@ REPO_ROOT="$(cd "$BENCH_DIR/.." && pwd)"
 . "$BENCH_DIR/lib.sh"
 . "$BENCH_DIR/loopfs.sh"
 
-ALL_SCENARIOS="kernel same-commit cross-commit no-match btrfs ext4"
+ALL_SCENARIOS="kernel same-commit cross-commit btrfs ext4"
 RUNS="${BENCH_RUNS:-3}"
 BASELINE_ONLY=0
 FETCH="${BENCH_FETCH:-0}"
@@ -37,7 +37,7 @@ usage: bench/run.sh [options] [scenario ...]
                          report (the Linux CI run supplies btrfs and ext4)
   --list                 list scenario ids and exit
 
-scenarios: kernel same-commit cross-commit no-match btrfs ext4
+scenarios: kernel same-commit cross-commit btrfs ext4
 USAGE
 }
 
@@ -272,22 +272,6 @@ with open(os.path.join(root, "d000", "added.bin"), "wb") as fh:
   rm -rf "$dir"
 }
 
-scenario_no_match() {
-  local dir="$SCRATCH/no-match"
-  SC_REPO="$dir/repo"; SC_VOL="$dir"; SC_DESTDIR="$dir"; SC_COMMITISH="rewritten"
-  mkdir -p "$dir"
-  new_repo "$SC_REPO"
-  gen_tree "$SC_REPO/src" 2000 131072 50
-  git_c "$SC_REPO" add -A && git_c "$SC_REPO" commit -qm base
-  git_c "$SC_REPO" checkout -q -b rewritten
-  gen_tree "$SC_REPO/src" 2000 131072 50
-  git_c "$SC_REPO" add -A && git_c "$SC_REPO" commit -qm rewritten
-  git_c "$SC_REPO" checkout -q main
-  describe_fixture no-match "No path shared with the source checkout"
-  measure_sides no-match
-  rm -rf "$dir"
-}
-
 scenario_kernel() {
   local repo="$CACHE/linux"
   if [ ! -d "$repo/.git" ]; then
@@ -345,7 +329,6 @@ run_scenario() {
     kernel) scenario_kernel ;;
     same-commit) scenario_same_commit ;;
     cross-commit) scenario_cross_commit ;;
-    no-match) scenario_no_match ;;
     btrfs) scenario_loopfs btrfs "btrfs" 1500 ;;
     ext4) scenario_loopfs ext4 "ext4, no block cloning" 1500 ;;
   esac

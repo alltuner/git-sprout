@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 170" role="img" font-family="Figtree, system-ui, sans-serif" font-size="15">
+<rect width="420" height="170" rx="8" fill="#f7f4f3"/>
+<text x="16" y="28" font-size="13" fill="#6b5f64">One Linux kernel worktree, 97 398 files</text>
+<text x="16" y="58" fill="#2a2326">git worktree add</text>
+<rect x="16" y="66" width="290.0" height="24" rx="3" fill="#8a7f84"/>
+<text x="314.0" y="84" fill="#2a2326">1883 MiB</text>
+<text x="16" y="118" fill="#2a2326">git sprout add</text>
+<rect x="16" y="126" width="7.0" height="24" rx="3" fill="#5b2333"/>
+<text x="31.0" y="144" fill="#2a2326">45 MiB</text>
+</svg>

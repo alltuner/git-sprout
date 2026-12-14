@@ -1,0 +1,78 @@
+---
+title: Make it automatic
+description: Send every `git worktree add` you type through git-sprout with a shell function.
+sidebar:
+  order: 1
+---
+
+Git has no setting that redirects `git worktree add`. Git ignores an alias that shadows a built-in command, and built-in commands never go through `GIT_EXEC_PATH` or `PATH`. A shell function is the way to do it.
+
+Each function below rewrites `git worktree add` to `git sprout add` and passes every other git command through unchanged. The function matches only when `worktree add` are the first two words. `git -C dir worktree add` goes to git untouched.
+
+<Tabs syncKey="shell">
+<TabItem label="bash / zsh">
+
+```sh title="~/.bashrc or ~/.zshrc"
+git() {
+  if [ "${1:-}" = worktree ] && [ "${2:-}" = add ]; then
+    shift 2
+    command git sprout add "$@"
+  else
+    command git "$@"
+  fi
+}
+```
+
+</TabItem>
+<TabItem label="fish">
+
+```fish title="~/.config/fish/config.fish"
+function git
+    if test (count $argv) -ge 2; and test "$argv[1]" = worktree; and test "$argv[2]" = add
+        command git sprout add $argv[3..]
+    else
+        command git $argv
+    end
+end
+```
+
+</TabItem>
+<TabItem label="PowerShell">
+
+```powershell title="$PROFILE"
+function git {
+    $real = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+    if ($args.Count -ge 2 -and $args[0] -eq 'worktree' -and $args[1] -eq 'add') {
+        $rest = @($args | Select-Object -Skip 2)
+        & $real sprout add @rest
+    } else {
+        & $real @args
+    }
+}
+```
+
+</TabItem>
+<TabItem label="nushell">
+
+```nu title="$nu.config-path"
+def --wrapped git [...args] {
+    if ($args | length) >= 2 and $args.0 == "worktree" and $args.1 == "add" {
+        ^git sprout add ...($args | skip 2)
+    } else {
+        ^git ...$args
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+:::caution[The PowerShell function is untested]
+The maintainers ran the bash, zsh, fish and nushell functions against a real git. They reviewed the PowerShell function line by line but have not run it. If it misbehaves, [open an issue](https://github.com/alltuner/git-sprout/issues).
+:::
+
+## Tools that run git themselves
+
+A shell function only affects your interactive shell. Editors, worktree managers, CI jobs and coding agents start `git` themselves, so they never see it. A `git` shim on `PATH` for them is planned. The binary does not have one yet, and no `install-shim` command exists in 0.1.5.
+
+Until then, change the command that the tool runs, or call `git sprout add` from your own script. See [Coding agents and CI](/docs/guides/coding-agents-and-ci/).

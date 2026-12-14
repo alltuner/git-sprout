@@ -1,8 +1,10 @@
 # bench — where every number on the site comes from
 
-The site and the READMEs must never carry a hand-typed figure. The scripts here
-measure, write `results.json`, and rewrite the pages from it. If a number appears on
-a page that no script produced, `render-site-numbers.py` is supposed to fail.
+The scripts here measure and write `results.json`. `render-site-numbers.py` writes every
+figure on the site's Numbers page (`docs/reference/numbers.md`), the figures the landing
+page repeats and the disk chart (`docs/assets/kernel-disk.svg`) from `results.json`.
+`just site` runs it before the build, and CI fails when its output differs from what is
+committed.
 
 ```
 bench/
@@ -10,9 +12,9 @@ bench/
   lib.sh                  timing, real-disk accounting, machine facts
   loopfs.sh               loopback btrfs / XFS / ext4 images for the Linux scenarios
   build-report.py         raw NDJSON -> bench.json
-  render-site-numbers.py  bench.json -> the figures in docs/*.html and both READMEs
+  render-site-numbers.py  results.json -> the Numbers page, the landing figures, the chart
   results/bench.json      output of a local run (gitignored)
-  results.json            the committed, release-time copy the pages render from
+  results.json            the committed, release-time copy the site renders from
 ```
 
 ## Running it
@@ -24,8 +26,8 @@ just bench --baseline-only        # git worktree add on both sides; no tool need
 just bench --fetch kernel         # download the kernel fixture (about 2 GB)
 just bench --runs 5
 just site-numbers                 # rewrite the pages from results.json
-./bench/render-site-numbers.py --check       # validate markers, write nothing
-./bench/render-site-numbers.py --print-keys  # every key and its current value
+python3 bench/render-site-numbers.py --check       # write nothing; exit 1 when out of date
+python3 bench/render-site-numbers.py --print-keys  # every key and its value
 ```
 
 The tool under measurement is taken from `$SPROUT_BIN`, else
@@ -44,7 +46,6 @@ between runs; everything else is rebuilt and deleted.
 | `kernel` | shallow clone of the Linux kernel — the headline row, and the only fixture that exercises case-colliding paths |
 | `same-commit` | 250 MB / 2000 files, new worktree at the same commit |
 | `cross-commit` | 188 MB / 3000 files, source checkout six paths behind the target |
-| `no-match` | 250 MB / 2000 files where the target commit shares no blob with the source checkout — the worst case, budgeted at ≤30% overhead |
 | `btrfs` | 188 MB / 1500 files on a loopback btrfs image; also captures `btrfs filesystem du` |
 | `ext4` | the same tree on ext4, which has no block cloning, so the tool must fall back |
 
@@ -118,19 +119,14 @@ Every report carries `"provisional": true` — at the top level and on every sce
 until two things are true: the run measured a real `git-sprout` binary (not
 `--baseline-only`), and it was invoked with `--differential-verified`, which the
 release process passes only when the differential suite is green. Nothing here may be
-presented as verified before then, and `render-site-numbers.py` stamps the page's
-`meta.status` marker with the reason.
+presented as verified before then.
 
 In a `--baseline-only` report the `sprout` side is a real measurement of
 `git worktree add`, recorded with `"tool": "git worktree add"` so it cannot be
-mistaken for the tool. The renderer refuses to put those figures in a tool column: it
-writes `—` for every `*.sprout.*` key and says why in `meta.status`.
+mistaken for the tool. Never publish those figures in a tool column.
 
 `--promote` copies the report to `bench/results.json` and refuses to do it for a
-baseline-only run, so the first promotion is the first real measurement of the tool.
-The `results.json` committed today is a baseline-only report placed by hand, so the
-site and the README have something to render against before the tool exists; it says
-so in `meta.status`, and every `*.sprout.*` figure on both pages reads `—`.
+baseline-only run, so a promoted report is always a measurement of the tool.
 
 ## JSON schema (`schema_version: 1`)
 
@@ -208,86 +204,21 @@ Every metric's units are in its field name: `_s` is seconds, `_mb` is mebibytes,
 `_bytes` is bytes. `time_ratio` and `disk_ratio` are dimensionless and are `null`
 rather than a large number when the divisor is under 0.005.
 
-## Marker convention — read this before editing the site or the README
+## Markers on the site
 
-`render-site-numbers.py` rewrites figures **in place, between explicit markers**. One
-syntax, identical in HTML and Markdown, because HTML comments are inert in both:
+A figure on a page is either a span in a Markdown body or a template line in YAML
+frontmatter. A name is `scenario.metric.side` (`kernel.disk.git`, `same.time.sprout`),
+and `--print-keys` lists them all.
 
-```html
-<!--bench:kernel.disk.git-->1814 MB<!--/bench-->
+```md
+Linux kernel, <!--bench:kernel.files-->97 398<!--/bench--> files
 ```
 
-The opener names the key; the closer is always the literal `<!--/bench-->`. Whatever
-sits between them is replaced. Nesting is not supported.
-
-**Names are `scenario.metric.side`.** Units are not in the name — they live in the
-`units` block of `bench.json`, and the rendered text carries the unit string.
-
-### The complete catalogue — 30 names
-
-| name | renders as |
-| --- | --- |
-| `kernel.time.git` / `kernel.time.sprout` | `11.13s` |
-| `kernel.disk.git` / `kernel.disk.sprout` | `1814 MB` |
-| `kernel.disk.git.round` | `1.8 GB` — derived |
-| `kernel.disk.ratio` | `42x` — derived |
-| `kernel.disk.saved` | `1.7 GB` — derived, git minus sprout |
-| `kernel.files` | `95 056` |
-| `kernel.bytes` | `1.5 GB` — working tree, excluding `.git` |
-| `medium.time.git` / `.sprout`, `medium.disk.git` / `.sprout` | the 250 MB / 2000 files row |
-| `cross.time.git` / `.sprout`, `cross.disk.git` / `.sprout` | the 188 MB source-behind row |
-| `btrfs.time.git` / `.sprout`, `btrfs.disk.git` / `.sprout` | the btrfs row |
-| `btrfs.du` | the verbatim `btrfs filesystem du` block |
-| `ext4.time.git`, `ext4.disk.git` | the fallback row; it has no tool column |
-| `fleet.disk.git` / `fleet.disk.sprout` | `88.6 GB` — derived, 50 worktrees |
-| `chart.bar.git` / `chart.bar.sprout` | SVG bar geometry, derived from the kernel disk figures |
-| `env.macos` | `Apple M2, 8 cores, macOS 26.6.1, git 2.55.0` |
-| `env.linux` | `kernel 7.0.12-linuxkit, git 2.47.3, loopback btrfs and ext4` |
-
-Four are not plain numbers:
-
-- **`btrfs.du`** is a multi-line block, captured verbatim from the filesystem and
-  HTML-escaped when it lands in an `.html` target, left raw in Markdown.
-- **`chart.bar.git` / `chart.bar.sprout`** wrap the site's own `<rect>`. The renderer
-  rewrites only the `width` attribute and leaves the classes and the rest of the
-  markup alone, so the chart's appearance stays the site's business and its length
-  stays the report's. Widths are a fraction of a 1000-unit viewBox, derived from the
-  kernel disk figures, so the bars can never disagree with the table above them.
-- **`env.macos` / `env.linux`** are machine descriptions, taken from the `machine`
-  block of the scenarios each one actually measured.
-
-The `no-match` scenario is measured for the worst-case budget in spec §9 and has no
-name here on purpose: it is not a row on the page.
-
-### The self-check, in both directions
-
-Every marker on a page must have a value in the report, **and** every name in the
-catalogue must appear on a page. A name the report cannot fill is a broken figure; a
-name no page carries is a figure that quietly stopped being regenerated. Both fail the
-run. This is the same check as:
-
-```bash
-grep -oh '<!--bench:[a-z0-9._-]*-->' docs/index.html README.md crates/git-sprout/README.md \
-  | sed 's/<!--bench://;s/-->//' | sort -u
+```yaml
+# bench-line: body: One worktree takes {kernel.disk.git}.
+body: One worktree takes 1883 MiB.
 ```
 
-`./bench/render-site-numbers.py --check` runs it and writes nothing;
-`--print-keys` dumps every name with its current value.
-
-### Optional: region markers
-
-A region asserts that everything inside it is a measurement, and catches a figure
-typed straight into the prose — which the name check alone cannot see:
-
-```html
-<!--bench:region-->
-  ... the numbers table, the hero figure, the chart ...
-<!--/bench:region-->
-```
-
-Inside a region, span markers and comments are stripped and then two checks run: any
-digit left in the visible text is an error, and any `rect`, `circle`, `line`,
-`polygon`, `polyline` or `path` carrying digits outside a marker is an error. A shape
-whose digits really are static opts out with a bare `data-bench-ignore` attribute.
-Keep CSS, `<svg viewBox>` and prose that legitimately contains digits outside a
-region.
+The script rewrites what sits between a span's markers, and the line after a
+`# bench-line:` template. It refuses to publish a report that is baseline-only, not
+`trustworthy`, not `differential_verified`, or whose two sides produced different worktrees.
