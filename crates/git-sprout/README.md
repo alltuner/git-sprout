@@ -1,4 +1,4 @@
-![git-sprout](https://brand.alltuner.com/logos/sprout/horizontal.png)
+![git-sprout](https://brand.alltuner.com/logos/sprout/carved/horizontal.svg)
 
 **Stop paying for the same tree twice.** A drop-in replacement for `git worktree add`
 that doesn't copy your tree.
