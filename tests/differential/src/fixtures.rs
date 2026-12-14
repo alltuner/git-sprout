@@ -23,6 +23,7 @@ pub const ALL: &[&str] = &[
     "attrs-filtered",
     "attrs-lfs",
     "attrs-diverging",
+    "attrs-relative-file",
     "autocrlf",
     "autocrlf-yes",
     "autocrlf-on",
