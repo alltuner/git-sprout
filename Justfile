@@ -1,6 +1,6 @@
 # git-sprout — common dev tasks. `just <target>` or `just` for the menu.
 
-kit := "https://brand.alltuner.com/docs-kit/alltuner-docs-0.5.0.tgz"
+kit := "https://brand.alltuner.com/docs-kit/alltuner-docs-0.5.1.tgz"
 
 default:
     @just --list
@@ -55,6 +55,7 @@ site-numbers:
 
 # Build the site into site/ with the All Tuner docs kit (the Workers Builds command).
 site: site-numbers
+    if [ "$(git rev-parse --is-shallow-repository)" = true ]; then git fetch --unshallow; fi
     bunx --package {{kit}} alltuner-docs build docs
 
 # Serve the site with live reload.
