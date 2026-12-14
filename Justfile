@@ -1,5 +1,7 @@
 # git-sprout — common dev tasks. `just <target>` or `just` for the menu.
 
+kit := "https://brand.alltuner.com/docs-kit/alltuner-docs-0.2.0.tgz"
+
 default:
     @just --list
 
@@ -43,21 +45,14 @@ fixtures:
 bench *args:
     ./bench/run.sh {{args}}
 
-# Refresh the site's figures from bench/results/bench.json.
-site-numbers:
-    ./bench/render-site-numbers.py
-
-# Check the site fits its byte budget.
-site-check:
-    ./docs/check-budget.sh
-
 # Clean build outputs.
 clean:
     cargo clean
 
-# Build the site for Workers Builds: docs/ is served as is, with each page's stated size
-# rewritten to what it measures now. The figures include meta.alltuner.com/meta.js, which
-# changes outside this repo, so a stale figure is corrected here rather than failing the
-# deploy. Going over the byte or request budget still fails.
+# Build the site into site/ with the All Tuner docs kit (the Workers Builds command).
 site:
-    bash docs/check-budget.sh --write
+    bunx --package {{kit}} alltuner-docs build docs
+
+# Serve the site with live reload.
+serve:
+    bunx --package {{kit}} alltuner-docs dev docs

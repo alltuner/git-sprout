@@ -1,0 +1,55 @@
+---
+title: Getting started
+description: Install git-sprout and create your first worktree without a second copy of your files.
+sidebar:
+  order: 1
+---
+
+## Install
+
+<Install installers={[
+  { label: "Homebrew", command: "brew install alltuner/tap/git-sprout" },
+  { label: "Cargo", command: "cargo install git-sprout" },
+  { label: "From source", command: "git clone https://github.com/alltuner/git-sprout.git && cd git-sprout && cargo install --path crates/git-sprout" },
+]} />
+
+You can also download a binary from the [releases page](https://github.com/alltuner/git-sprout/releases). Put the binary on your `PATH`. Git runs `git sprout` by finding `git-sprout` there.
+
+The package installs two commands that do the same thing: `git sprout` and `git worktree-fast`. You need git and a Rust toolchain only for the Cargo and source installs.
+
+## Create a worktree
+
+Use `git sprout add` where you would use `git worktree add`. It takes the same arguments.
+
+```sh
+git sprout add ../feature -b feature
+```
+
+Run it inside a repository that has a checkout, on the same volume as the new worktree. The new worktree gets its files from a checkout you already have. Git writes only the files that differ.
+
+## What has to be true
+
+git-sprout shares disk blocks only when all of these hold. When one does not, it runs plain `git worktree add`, and you get the same worktree at the usual disk cost.
+
+- **The filesystem clones blocks.** On macOS, APFS does. On Linux, any filesystem where the `FICLONE` call works does, such as btrfs and XFS with reflinks. On Windows, ReFS volumes do. ext4 and NTFS do not.
+- **A checkout of the repository is on the same volume.** A block clone cannot cross volumes.
+- **The repository uses the default index format.** A repository that writes index version 3 or 4 (`index.version` or `feature.manyFiles`) or splits its index (`core.splitIndex`) goes to git.
+- **The file does not change on checkout.** Git writes a path itself when checking it out would change its bytes: `ident`, filters, `working-tree-encoding`, `eol`, and text files under `core.autocrlf` or `core.eol=crlf`. Other paths in the same worktree are still cloned.
+
+Git for Windows turns `core.autocrlf` on by default. On a typical Windows repository, most text files are therefore written by git.
+
+## Check that it cloned
+
+Set `SPROUT_STATS=1` to print what the run did.
+
+```sh
+SPROUT_STATS=1 git sprout add ../feature -b feature
+```
+
+The `cloned` count is the number of paths that share blocks. The `fell_back` field is `true` when git did the work, and `fallback_reason` says why. [Check that it cloned](/docs/guides/check-that-it-cloned/) has the details.
+
+## Next steps
+
+- [How it works](/docs/getting-started/how-it-works/): what git and git-sprout each do.
+- [Make it automatic](/docs/guides/make-it-automatic/): use it every time you type `git worktree add`.
+- [Command line](/docs/reference/command-line/): every flag and environment variable.

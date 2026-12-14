@@ -1,0 +1,6 @@
+# ABOUTME: The git-sprout site's only config for the All Tuner docs kit (see CONVENTIONS.md, section 2).
+# ABOUTME: Name, tagline and description come from the registry by slug, so they are not repeated here.
+slug: sprout
+repo: alltuner/git-sprout
+changelog: ../crates/git-sprout/CHANGELOG.md
+umami: 12c3ee25-79fe-4d1a-ba5f-29147f369ff2
