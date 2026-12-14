@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   release-please:
+    environment: release
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
