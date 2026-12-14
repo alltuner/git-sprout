@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
@@ -18,12 +22,14 @@ jobs:
   # The suite compares real `git worktree add` against real `git worktree add`, which
   # is what proves it produces no false positives, and against the built binary,
   # which is what proves the tool is a drop-in replacement.
+  # macOS is left out on pull requests: hosted macOS runners are scarce (5 concurrent
+  # per org) and this job takes minutes there. It runs on pushes to main.
   matrix:
     name: ${{ matrix.os }} / ${{ matrix.mode }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["macos-latest", "ubuntu-latest", "windows-latest"]') }}
         mode: [self-test, tool]
     runs-on: ${{ matrix.os }}
     steps:
@@ -155,12 +161,13 @@ jobs:
 
   # The most valuable fixture, on both kinds of volume: case-insensitive APFS, where
   # git legitimately loses thirteen paths, and case-sensitive ext4, where it does not.
+  # macOS (case-insensitive APFS) runs only on main, for the same runner-capacity reason.
   kernel:
     name: kernel / ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["macos-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
