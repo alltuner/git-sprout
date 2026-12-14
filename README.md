@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://brand.alltuner.com/logos/sprout/horizontal.png" alt="git-sprout" width="500">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://brand.alltuner.com/logos/sprout/carved/horizontal-on-dark.svg">
+    <img src="https://brand.alltuner.com/logos/sprout/carved/horizontal.svg" alt="git-sprout">
+  </picture>
 </p>
 
 <p align="center">
