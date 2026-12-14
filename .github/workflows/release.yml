@@ -23,10 +23,7 @@ concurrency:
 jobs:
   release-please:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
+    permissions: {}
     outputs:
       # release-please prefixes every output with the package path when it is driven
       # by a manifest, even for a single package. The unprefixed names are always
@@ -36,10 +33,21 @@ jobs:
       tag_name: ${{ steps.release.outputs['crates/git-sprout--tag_name'] }}
       version: ${{ steps.release.outputs['crates/git-sprout--version'] }}
     steps:
+      # Pull requests opened with GITHUB_TOKEN start no workflows. The app token does.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       - id: release
         if: github.event_name != 'workflow_dispatch' || inputs.tag == ''
         uses: googleapis/release-please-action@v5
         with:
+          token: ${{ steps.app-token.outputs.token }}
           config-file: .release-please-config.json
           manifest-file: .release-please-manifest.json
 
