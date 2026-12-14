@@ -33,7 +33,7 @@ features:
   - title: Nothing to configure
     body: No plugin, and no change to your repository. Where blocks cannot be shared, it runs plain `git worktree add`.
   - title: Checked against git
-    body: 36 repository fixtures and 41 argument shapes are compared with real `git worktree add` on every commit, on macOS, Linux and Windows.
+    body: 36 repository fixtures and 41 argument shapes are compared with real `git worktree add` on every commit, on macOS and Linux. Windows runs a core set.
   - title: Block cloning on three systems
     body: APFS on macOS, btrfs and XFS with reflinks on Linux, and ReFS on Windows. Other filesystems get plain git.
 agent:
@@ -44,7 +44,7 @@ agent:
     arguments you would give `git worktree add`.
 faq:
   - q: Will it make my worktrees faster?
-    a: No. It saves disk. On a repository of 250 MiB, git takes 0.24 s and git-sprout takes 0.32 s. On the Linux kernel, git-sprout took 4.5 s against 7.7 s for git on one Mac, but we do not claim a speed-up.
+    a: No. It saves disk. On a repository of 250 MiB, git takes 0.24 s and git-sprout takes 0.32 s. We claim a saving in disk, not in time.
   - q: Which filesystems does it work on?
     a: APFS on macOS, filesystems where `FICLONE` works on Linux (such as btrfs and XFS with reflinks), and ReFS on Windows. The new worktree must be on the same volume as a checkout of the repository. On ext4 and NTFS, it runs plain `git worktree add`.
   - q: What if it cannot share blocks?

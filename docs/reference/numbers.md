@@ -9,11 +9,11 @@ git-sprout saves disk. It does not save time. These figures come from the benchm
 
 ## One new worktree
 
-Each row creates one worktree with `git worktree add` and with `git sprout add` from the same source checkout. Disk is the real space the volume gave out (MiB, 1 MiB = 1 048 576 bytes). Each figure is the median of 5 runs.
+Each row creates one worktree with `git worktree add` and with `git sprout add` from the same source checkout. Disk is the real space the volume gave out (MiB, 1 MiB = 1 048 576 bytes). Each figure is the median of 5 runs. Times are for the small repositories only.
 
 | Repository | `git worktree add` | `git sprout add` |
 |---|---|---|
-| Linux kernel, 97 398 files, 1.6 GiB | 1883 MiB, 7.7 s | 45 MiB, 4.5 s |
+| Linux kernel, 97 398 files, 1.6 GiB | 1883 MiB | 45 MiB |
 | 250 MiB, 2000 files | 251 MiB, 0.24 s | 0.8 MiB, 0.32 s |
 | 188 MiB, 3000 files, source checkout 6 paths behind | 189 MiB, 0.26 s | 1.7 MiB, 0.37 s |
 | 250 MiB, 2000 files, no path shared with the source | 251 MiB, 0.24 s | 251 MiB, 0.44 s |
@@ -22,7 +22,7 @@ In every run, both commands produced the same tree and the same set of modified 
 
 - The disk saving is close to total at every size, and the cost of the remaining disk scales with the number of files, not with their bytes.
 - On a small repository, git-sprout is slower by about 0.1 s. It runs several `git` commands and checks every file before it clones it.
-- On the kernel, git-sprout was faster, 4.5 s against 7.7 s. Earlier runs on other machines were too noisy to support a claim about time, so do not rely on this figure.
+- The kernel row has no time. Wall-clock time on a repository that size varied too much between machines and runs to support a claim, so only the disk figure is published.
 - The last row is the worst case. Nothing can be shared, so git-sprout writes the same bytes as git and costs extra time.
 
 ## Many worktrees

@@ -25,7 +25,7 @@ sidebar:
 
 ## How it is checked
 
-The differential suite in [`tests/differential/`](https://github.com/alltuner/git-sprout/tree/main/tests/differential) runs each operation twice, once through real `git worktree add` and once through git-sprout, and compares the results. It has 36 repository fixtures and 41 argument shapes, and it runs on every commit on macOS, Linux (btrfs, XFS and ext4) and Windows (NTFS and ReFS). Two more runs, on macOS and on Linux, compare the results on a shallow clone of the Linux kernel.
+The differential suite in [`tests/differential/`](https://github.com/alltuner/git-sprout/tree/main/tests/differential) runs each operation twice, once through real `git worktree add` and once through git-sprout, and compares the results. It has 36 repository fixtures and 41 argument shapes, and it runs on every commit on macOS and Linux (btrfs, XFS and ext4). On Windows (NTFS and ReFS), it runs a core set of 6 argument shapes. Two more runs, on macOS and on Linux, compare the results on a shallow clone of the Linux kernel.
 
 The suite checks itself in two ways. It runs git against git and expects no difference. It also applies 19 deliberate corruptions to a finished worktree and expects it to report each one.
 
