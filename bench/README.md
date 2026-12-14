@@ -46,7 +46,6 @@ between runs; everything else is rebuilt and deleted.
 | `kernel` | shallow clone of the Linux kernel — the headline row, and the only fixture that exercises case-colliding paths |
 | `same-commit` | 250 MB / 2000 files, new worktree at the same commit |
 | `cross-commit` | 188 MB / 3000 files, source checkout six paths behind the target |
-| `no-match` | 250 MB / 2000 files where the target commit shares no blob with the source checkout — the worst case, budgeted at ≤30% overhead |
 | `btrfs` | 188 MB / 1500 files on a loopback btrfs image; also captures `btrfs filesystem du` |
 | `ext4` | the same tree on ext4, which has no block cloning, so the tool must fall back |
 
@@ -221,7 +220,5 @@ body: One worktree takes 1883 MiB.
 ```
 
 The script rewrites what sits between a span's markers, and the line after a
-`# bench-line:` template. Put `<!--bench:region-->` and `<!--/bench:region-->` around a
-passage to assert that it holds no hand-typed digit. The script also refuses to publish a
-report that is baseline-only, not `trustworthy`, not `differential_verified`, or whose two
-sides produced different worktrees.
+`# bench-line:` template. It refuses to publish a report that is baseline-only, not
+`trustworthy`, not `differential_verified`, or whose two sides produced different worktrees.

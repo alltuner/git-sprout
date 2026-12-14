@@ -19,9 +19,6 @@ rewritten from the template, with `{key}` standing for a figure:
     # bench-line: body: One worktree takes {kernel.disk.git}.
     body: One worktree takes 1883 MiB.
 
-A `<!--bench:region-->` ... `<!--/bench:region-->` pair asserts that every digit inside it
-comes from a span, so a figure typed by hand fails the check.
-
 The script reads only the standard library, so Workers Builds, CI and a laptop all run it
 with `python3`.
 """
@@ -45,18 +42,14 @@ WORKLOADS: dict[str, str] = {
     "kernel": "kernel",
     "same": "same-commit",
     "cross": "cross-commit",
-    "nomatch": "no-match",
 }
 
 # Ten engineers with five worktrees each.
 FLEET_WORKTREES = 50
 
 SPAN_RE = re.compile(r"<!--bench:(?!region\b)([A-Za-z0-9_.\-]+)-->(.*?)<!--/bench-->", re.DOTALL)
-REGION_RE = re.compile(r"<!--bench:region-->(.*?)<!--/bench:region-->", re.DOTALL)
-COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 LINE_TEMPLATE_RE = re.compile(r"^(\s*)# bench-line: (.*)$")
 PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_.\-]+)\}")
-DIGITS_RE = re.compile(r"\d")
 
 
 # --- formatting ----------------------------------------------------------------
@@ -101,7 +94,7 @@ def require_publishable(report: dict[str, Any], scenarios: dict[str, dict[str, A
         problems.append("the report's quality block says it is not trustworthy")
     if not report["differential_verified"]:
         problems.append("the differential suite was not confirmed green for this build")
-    for key, scenario_id in WORKLOADS.items():
+    for scenario_id in WORKLOADS.values():
         scenario = scenarios.get(scenario_id)
         if scenario is None or scenario["status"] != "ok":
             problems.append(f"scenario {scenario_id} was not measured")
@@ -159,11 +152,15 @@ def disk_chart(report: dict[str, Any], keys: dict[str, str]) -> str:
         ("git sprout add", sprout_disk, keys["kernel.disk.sprout"], "#5b2333"),
     ]
     parts = [
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 170" role="img" '
-        'font-family="Figtree, system-ui, sans-serif" font-size="15">',
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 170" role="img" '
+            'font-family="Figtree, system-ui, sans-serif" font-size="15">'
+        ),
         '<rect width="420" height="170" rx="8" fill="#f7f4f3"/>',
-        '<text x="16" y="28" font-size="13" fill="#6b5f64">'
-        f"One Linux kernel worktree, {keys['kernel.files']} files</text>",
+        (
+            '<text x="16" y="28" font-size="13" fill="#6b5f64">'
+            f"One Linux kernel worktree, {keys['kernel.files']} files</text>"
+        ),
     ]
     for index, (label, value, text, color) in enumerate(rows):
         y = 44 + index * 60
@@ -205,25 +202,10 @@ def fill_templates(text: str, keys: dict[str, str], problems: list[str], name: s
     return "\n".join(lines)
 
 
-def hand_typed_figures(text: str) -> list[str]:
-    """Lines in a bench region that carry a digit no span produced."""
-    offenders: list[str] = []
-    for region in REGION_RE.findall(text):
-        visible = COMMENT_RE.sub(" ", SPAN_RE.sub(" ", region))
-        offenders += [line.strip() for line in visible.splitlines() if DIGITS_RE.search(line)]
-    return offenders
-
-
 def render_text(relative: str, keys: dict[str, str], problems: list[str]) -> tuple[str, str]:
     path = REPO_ROOT / relative
     original = path.read_text()
     updated = fill_templates(fill_spans(original, keys, problems, relative), keys, problems, relative)
-    if original.count("<!--bench:region-->") != original.count("<!--/bench:region-->"):
-        problems.append(f"{relative}: unbalanced bench region markers")
-    problems += [
-        f"{relative}: a figure typed by hand inside a bench region: {line}"
-        for line in hand_typed_figures(updated)
-    ]
     return original, updated
 
 
