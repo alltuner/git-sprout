@@ -1,5 +1,5 @@
 ---
-lede: A drop-in replacement for git worktree add. The new worktree shares disk blocks with a checkout you already have, so it costs almost no disk until you change a file.
+lede: A drop-in replacement for `git worktree add`. The new worktree shares disk blocks with a checkout you already have, so it costs almost no disk until you change a file.
 install:
   - label: Homebrew
     command: brew install alltuner/tap/git-sprout
@@ -12,17 +12,23 @@ usage:
   lang: sh
   code: |
     git sprout add ../feature -b feature
-  caption: It takes every argument that git worktree add takes.
+  caption: It takes every argument that `git worktree add` takes.
 demo:
-  terminal: |
-    # In a clone of git-sprout, on APFS
-    $ git sprout add ../feature -b feature
-    Preparing worktree (new branch 'feature')
-    HEAD is now at a817540 chore(main): release git-sprout 0.1.6 (#42)
-    # Count the files it cloned
-    $ SPROUT_STATS=1 git sprout add ../fix -b fix 2>&1 | grep -o '"cloned":[0-9]*'
-    "cloned":119
-  caption: Both commands run in a fresh clone of git-sprout on APFS. The second prints how many of the 119 tracked files were cloned.
+  - terminal: |
+      # In a clone of git-sprout, on APFS
+      $ git sprout add ../feature -b feature
+      Preparing worktree (new branch 'feature')
+      HEAD is now at a817540 chore(main): release git-sprout 0.1.6 (#42)
+      # Count the files it cloned
+      $ SPROUT_STATS=1 git sprout add ../fix -b fix 2>&1 | grep -o '"cloned":[0-9]*'
+      "cloned":119
+    caption: Both commands run in a fresh clone of git-sprout on APFS. The second prints how many of the 119 tracked files were cloned.
+facts:
+  - Written in Rust
+  - MIT license
+  - macOS, Linux and Windows
+  # bench-line: - {kernel.disk.ratio} less disk on the kernel
+  - 42x less disk on the kernel
 features:
   - title: It is the same command
     body: Every flag `git worktree add` takes works, with the same output, hooks and index. A difference you can see is a bug.
@@ -37,6 +43,19 @@ features:
     body: 36 repository fixtures and 41 argument shapes are compared with real `git worktree add` on every commit, on macOS and Linux. Windows runs a core set.
   - title: Block cloning on three systems
     body: APFS on macOS, btrfs and XFS with reflinks on Linux, and ReFS on Windows. Other filesystems get plain git.
+steps:
+  - title: Install it
+    body: Install with Homebrew or Cargo. The package puts `git-sprout` and `git-worktree-fast` on your `PATH`, and git runs them as subcommands.
+    code: |
+      brew install alltuner/tap/git-sprout
+  - title: Make a worktree
+    body: Run `git sprout add` where you would run `git worktree add`. It takes the same arguments.
+    code: |
+      git sprout add ../feature -b feature
+  - title: Check that it cloned
+    body: Set `SPROUT_STATS=1` to print what the run did. The `cloned` count is the number of paths that share blocks.
+    code: |
+      SPROUT_STATS=1 git sprout add ../fix -b fix
 agent:
   title: Agents create a worktree for every task.
   body: Coding agents often work in a worktree of their own, and the tools that run them create and delete these all day. On a large repository, each plain `git worktree add` writes a full copy. Ask your agent to run `git sprout add` instead.

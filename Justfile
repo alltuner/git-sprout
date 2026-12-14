@@ -1,6 +1,6 @@
 # git-sprout — common dev tasks. `just <target>` or `just` for the menu.
 
-kit := "https://brand.alltuner.com/docs-kit/alltuner-docs-0.2.1.tgz"
+kit := "https://brand.alltuner.com/docs-kit/alltuner-docs-0.3.0.tgz"
 
 default:
     @just --list
