@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.6...git-sprout-v0.1.7) (2026-12-14)
+
+
+### Documentation Updates
+
+* rebuild the site on the All Tuner docs kit ([#48](https://github.com/alltuner/git-sprout/issues/48)) ([31abf1d](https://github.com/alltuner/git-sprout/commit/31abf1dfcaba9b9755977615346422c049174313))
+
 ## [0.1.6](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.5...git-sprout-v0.1.6) (2026-12-14)
 
 
