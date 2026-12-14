@@ -1,8 +1,10 @@
 # bench — where every number on the site comes from
 
-The scripts here measure and write `results.json`. The figures on the site's Numbers
-page (`docs/reference/numbers.md`) are copied from `results.json` by hand, and the page
-names the report they come from.
+The scripts here measure and write `results.json`. `render-site-numbers.py` writes every
+figure on the site's Numbers page (`docs/reference/numbers.md`), the figures the landing
+page repeats and the disk chart (`docs/assets/kernel-disk.svg`) from `results.json`.
+`just site` runs it before the build, and CI fails when its output differs from what is
+committed.
 
 ```
 bench/
@@ -10,8 +12,9 @@ bench/
   lib.sh                  timing, real-disk accounting, machine facts
   loopfs.sh               loopback btrfs / XFS / ext4 images for the Linux scenarios
   build-report.py         raw NDJSON -> bench.json
+  render-site-numbers.py  results.json -> the Numbers page, the landing figures, the chart
   results/bench.json      output of a local run (gitignored)
-  results.json            the committed, release-time copy the Numbers page cites
+  results.json            the committed, release-time copy the site renders from
 ```
 
 ## Running it
@@ -22,6 +25,9 @@ just bench kernel same-commit     # a subset
 just bench --baseline-only        # git worktree add on both sides; no tool needed
 just bench --fetch kernel         # download the kernel fixture (about 2 GB)
 just bench --runs 5
+just site-numbers                 # rewrite the pages from results.json
+python3 bench/render-site-numbers.py --check       # write nothing; exit 1 when out of date
+python3 bench/render-site-numbers.py --print-keys  # every key and its value
 ```
 
 The tool under measurement is taken from `$SPROUT_BIN`, else
@@ -198,3 +204,24 @@ Sizes are binary: `MB` is 2²⁰ bytes, `GB` is 2³⁰.
 Every metric's units are in its field name: `_s` is seconds, `_mb` is mebibytes,
 `_bytes` is bytes. `time_ratio` and `disk_ratio` are dimensionless and are `null`
 rather than a large number when the divisor is under 0.005.
+
+## Markers on the site
+
+A figure on a page is either a span in a Markdown body or a template line in YAML
+frontmatter. A name is `scenario.metric.side` (`kernel.disk.git`, `same.time.sprout`),
+and `--print-keys` lists them all.
+
+```md
+Linux kernel, <!--bench:kernel.files-->97 398<!--/bench--> files
+```
+
+```yaml
+# bench-line: body: One worktree takes {kernel.disk.git}.
+body: One worktree takes 1883 MiB.
+```
+
+The script rewrites what sits between a span's markers, and the line after a
+`# bench-line:` template. Put `<!--bench:region-->` and `<!--/bench:region-->` around a
+passage to assert that it holds no hand-typed digit. The script also refuses to publish a
+report that is baseline-only, not `trustworthy`, not `differential_verified`, or whose two
+sides produced different worktrees.

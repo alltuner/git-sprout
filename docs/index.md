@@ -29,6 +29,7 @@ features:
   - title: The files are shared, not copied
     body: The new worktree uses the disk blocks of a checkout you already have. Edit a file and only the changed blocks cost space.
   - title: It saves disk, not time
+    # bench-line: body: One worktree of the Linux kernel takes {kernel.disk.git} with git and {kernel.disk.sprout} with git-sprout. On a small repository, it is a little slower.
     body: One worktree of the Linux kernel takes 1883 MiB with git and 45 MiB with git-sprout. On a small repository, it is a little slower.
   - title: Nothing to configure
     body: No plugin, and no change to your repository. Where blocks cannot be shared, it runs plain `git worktree add`.
@@ -44,6 +45,7 @@ agent:
     arguments you would give `git worktree add`.
 faq:
   - q: Will it make my worktrees faster?
+    # bench-line: a: No. It saves disk. On a repository of {same.size}, git takes {same.time.git} and git-sprout takes {same.time.sprout}. We claim a saving in disk, not in time.
     a: No. It saves disk. On a repository of 250 MiB, git takes 0.24 s and git-sprout takes 0.32 s. We claim a saving in disk, not in time.
   - q: Which filesystems does it work on?
     a: APFS on macOS, filesystems where `FICLONE` works on Linux (such as btrfs and XFS with reflinks), and ReFS on Windows. The new worktree must be on the same volume as a checkout of the repository. On ext4 and NTFS, it runs plain `git worktree add`.

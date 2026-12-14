@@ -49,8 +49,12 @@ bench *args:
 clean:
     cargo clean
 
+# Rewrite the site's figures from bench/results.json.
+site-numbers:
+    python3 bench/render-site-numbers.py
+
 # Build the site into site/ with the All Tuner docs kit (the Workers Builds command).
-site:
+site: site-numbers
     bunx --package {{kit}} alltuner-docs build docs
 
 # Serve the site with live reload.

@@ -53,5 +53,8 @@ jobs:
       - name: Install just
         uses: extractions/setup-just@v4
 
+      - name: Check the figures match bench/results.json
+        run: python3 bench/render-site-numbers.py --check
+
       - name: Build docs
         run: just site
