@@ -1,0 +1,5 @@
+# ABOUTME: Short texts that open a version on the changelog page, written by hand for the releases that need one.
+# ABOUTME: The key is the version without "v". The build fails if the changelog has no such version.
+
+"0.1.6": |
+  Sprout now reads Git attributes and index settings the way Git does in more cases. Where it can't be sure that a copy matches a real checkout, it leaves the file to Git.
