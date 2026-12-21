@@ -6,3 +6,5 @@ target/
 /bench/results/
 /tests/fixtures/cache/
 /site/
+/node_modules/
+/.cloudflare/
