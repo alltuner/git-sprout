@@ -191,9 +191,9 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["macos-latest", "ubuntu-latest"]') }}
-    needs: pick
-    if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.os == 'macos-latest' && (needs.pick.outputs.mac || 'macos-latest') || matrix.os }}
+    # Stays on hosted macOS: the shallow kernel clone, git's own full copy of it and
+    # two release builds need more free disk than the project's macOS VMs have.
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
