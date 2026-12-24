@@ -1,0 +1,16 @@
+# ABOUTME: Pilot check for the project's macOS VMs: a pull request from a fork asks
+# ABOUTME: for a VM directly, and the host must refuse it. Never merged.
+name: Fork check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fork-check:
+    runs-on: alltuner-mac-vm
+    timeout-minutes: 5
+    steps:
+      - run: echo "this step must never run"
