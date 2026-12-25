@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.8](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.7...git-sprout-v0.1.8) (2026-12-24)
+
+
+### Miscellaneous Chores
+
+* release 0.1.8 ([#64](https://github.com/alltuner/git-sprout/issues/64)) ([08bc2e8](https://github.com/alltuner/git-sprout/commit/08bc2e8f7cfd1cdc18ad59bab3eb9004ca5f2e81))
+
 ## [0.1.7](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.6...git-sprout-v0.1.7) (2026-12-14)
 
 
