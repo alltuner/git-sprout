@@ -17,13 +17,36 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  # Picks the machine for the macOS legs: the project's own macOS VMs when their
+  # host has reported free capacity in the last three minutes, otherwise GitHub's
+  # hosted macOS. Pull requests from forks always get GitHub's machines. A failed
+  # pick leaves the output empty, and the legs fall back to `macos-latest`.
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      mac: ${{ steps.pick.outputs.mac }}
+    steps:
+      - id: pick
+        env:
+          HEARTBEAT: ${{ vars.MAC_BUILDER_HEARTBEAT }}
+          TRUSTED: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          mac=macos-latest
+          if [[ "$TRUSTED" == true && "$HEARTBEAT" =~ ^[0-9]{10}$ ]] && (( $(date +%s) - HEARTBEAT < 180 )); then
+            mac=alltuner-mac-vm
+          fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+
   # macOS stays on pull requests: this job takes about a minute there.
   rust:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    needs: pick
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.os == 'macos-latest' && (needs.pick.outputs.mac || 'macos-latest') || matrix.os }}
     steps:
       - uses: actions/checkout@v7
 
