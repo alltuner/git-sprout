@@ -1,14 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>alltuner/renovate-config#v1.0.0"
+    "github>alltuner/renovate-config#v1.1.0"
   ],
   "packageRules": [
-    {
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
-      "groupName": "github-actions"
-    },
     {
       "description": "gix crates pin each other's versions, so a bump of one alone does not compile.",
       "matchManagers": ["cargo"],
