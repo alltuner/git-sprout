@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>alltuner/renovate-config#v1.1.0"
+    "github>alltuner/renovate-config#v1.2.0"
   ],
   "packageRules": [
     {
