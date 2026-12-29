@@ -62,11 +62,22 @@ jobs:
       - id: pick
         env:
           DISPATCH_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
           RP_CREATED: ${{ needs.release-please.outputs.release_created }}
           RP_TAG: ${{ needs.release-please.outputs.tag_name }}
           RP_VERSION: ${{ needs.release-please.outputs.version }}
         run: |
           if [ -n "$DISPATCH_TAG" ]; then
+            # The tag reaches shells, gh and GITHUB_OUTPUT, so accept only an existing tag
+            # with a plain name.
+            if ! [[ "$DISPATCH_TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              echo "not a tag name: $DISPATCH_TAG" >&2
+              exit 1
+            fi
+            if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$DISPATCH_TAG" --silent; then
+              echo "no such tag: $DISPATCH_TAG" >&2
+              exit 1
+            fi
             TAG="$DISPATCH_TAG"
             # The tag carries the component and reads `git-sprout-v0.1.0`, so
             # stripping a leading "v" leaves the whole tag behind and the formula
