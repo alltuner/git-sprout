@@ -54,6 +54,11 @@ jobs:
         mode: [self-test, tool]
     needs: pick
     if: ${{ !cancelled() }}
+    # There are two macOS VMs for all projects, so the long jobs of this workflow take
+    # turns on one of them. Every other job gets a group of its own and never waits.
+    concurrency:
+      group: ${{ matrix.os == 'macos-latest' && needs.pick.outputs.mac == 'alltuner-mac-vm' && 'long-jobs-on-mac-vms' || format('{0} {1} {2}', github.run_id, matrix.os, matrix.mode) }}
+      queue: max
     runs-on: ${{ matrix.os == 'macos-latest' && (needs.pick.outputs.mac || 'macos-latest') || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -193,6 +198,10 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["macos-latest", "ubuntu-latest"]') }}
     needs: pick
     if: ${{ !cancelled() }}
+    # Takes turns with the `matrix` job on the macOS VMs, see there.
+    concurrency:
+      group: ${{ matrix.os == 'macos-latest' && needs.pick.outputs.mac == 'alltuner-mac-vm' && 'long-jobs-on-mac-vms' || format('{0} {1} kernel', github.run_id, matrix.os) }}
+      queue: max
     runs-on: ${{ matrix.os == 'macos-latest' && (needs.pick.outputs.mac || 'macos-latest') || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
