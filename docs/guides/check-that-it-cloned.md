@@ -25,7 +25,7 @@ SPROUT_STATS=1 SPROUT_STATS_FILE=/tmp/sprout.jsonl \
 | Field | Meaning |
 |---|---|
 | `cloned` | Paths that share blocks with the source. |
-| `cloned_directories` | Subtrees cloned in one call (macOS). |
+| `cloned_directories` | Subtrees cloned in one call. Currently zero on all platforms. |
 | `skipped`, `checked_out_by_git` | Paths that git wrote itself. |
 | `source` | The checkout the clones came from. |
 | `clone_backend` | `apfs`, `ficlone`, `refs` or `none`. |

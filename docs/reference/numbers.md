@@ -7,6 +7,8 @@ sidebar:
 
 git-sprout saves disk. It does not save time. These figures come from the benchmark harness in [`bench/`](https://github.com/alltuner/git-sprout/tree/main/bench), run on git-sprout <!--bench:tool.version-->0.1.6<!--/bench--> with the differential suite green. A script writes every figure on this page from the committed report, [`bench/results.json`](https://github.com/alltuner/git-sprout/blob/main/bench/results.json).
 
+These measurements predate blob verification and per-file cloning on APFS. Current timings and disk use may differ.
+
 ![Bar chart of the disk one Linux kernel worktree uses. The git sprout add bar is a small fraction of the git worktree add bar.](/assets/kernel-disk.svg)
 
 ## One new worktree

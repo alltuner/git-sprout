@@ -167,13 +167,9 @@ fn check_acceleration(candidate: &Snapshot) {
          counters only account for {}",
         stats.cloned + stats.skipped
     );
-    // The one-call subtree clone is a separate mechanism from the per-file clone and
-    // can stop firing without moving any other counter.
+    // A directory clone can include entries created after planning.
     #[cfg(target_os = "macos")]
-    assert!(
-        stats.cloned_directories > 0,
-        "no subtree was cloned in one call on a platform that offers directory cloning"
-    );
+    assert_eq!(stats.cloned_directories, 0);
 }
 
 fn kernel_repo() -> Option<PathBuf> {
@@ -245,7 +241,7 @@ fn check_kernel_facts(_workspace: &Workspace, snapshot: &Snapshot, case_insensit
     let label = snapshot.label;
     // The kernel gains and loses files, so the count is whatever the clone CI made
     // today. What has to hold is that it is large enough to cross git's progress
-    // threshold and to exercise the directory-clone path, and that both sides agree
+    // threshold and that both sides agree
     // — which the snapshot comparison checks exactly.
     assert!(
         snapshot.ls_files_stage.len() > TRACKED_FILES_FLOOR,
