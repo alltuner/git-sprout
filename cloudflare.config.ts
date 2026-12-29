@@ -1,5 +1,5 @@
 // ABOUTME: Deployment config for sprout.alltuner.com, git-sprout's docs site, an assets-only Worker.
-// ABOUTME: Workers Builds runs `cf deploy ./site` on published and `cf previews deploy ./site` on other branches.
+// ABOUTME: Workers Builds runs `cf deploy ./site` on the production branch and `cf previews deploy ./site` on others.
 import { defineConfig } from "cf/config";
 
 export default defineConfig({
