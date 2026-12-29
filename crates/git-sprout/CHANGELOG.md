@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.9](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.8...git-sprout-v0.1.9) (2026-12-29)
+
+
+### Bug Fixes
+
+* apply the checkout umask to emulated symlinks ([#73](https://github.com/alltuner/git-sprout/issues/73)) ([8bb8feb](https://github.com/alltuner/git-sprout/commit/8bb8feb56bc0d05e5a13954ce8193254ace8ee92))
+* read checkout attributes from the target during concurrent edits ([#74](https://github.com/alltuner/git-sprout/issues/74)) ([6da62cf](https://github.com/alltuner/git-sprout/commit/6da62cf58bad28e63814323bceabf5abf1a5dd65))
+
 ## [0.1.8](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.7...git-sprout-v0.1.8) (2026-12-24)
 
 
