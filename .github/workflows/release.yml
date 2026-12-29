@@ -225,6 +225,25 @@ jobs:
             dist/git-sprout-x86_64-apple-darwin.tar.gz
           fail_on_unmatched_files: true
 
+  checksums:
+    needs: [resolve-tag, build-binaries, macos-archives]
+    if: needs.resolve-tag.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Generate and upload checksums.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve-tag.outputs.tag }}
+        run: |
+          mkdir assets
+          cd assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "git-sprout-*.tar.gz"
+          sha256sum git-sprout-*.tar.gz > checksums.txt
+          cat checksums.txt
+          gh release upload "$TAG" checksums.txt --repo "$GITHUB_REPOSITORY" --clobber
+
   brew-formula:
     needs: [resolve-tag, build-binaries, macos-archives]
     if: needs.resolve-tag.outputs.tag != ''
