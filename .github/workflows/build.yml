@@ -84,10 +84,13 @@ jobs:
           check aarch64-apple-darwin arm64 11.0
           check x86_64-apple-darwin x86_64 10.12
 
+      # Each archive holds exactly the two binaries: release.yml publishes the archives as they are.
       - name: Create archives
         run: |
           for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            tar -czvf "git-sprout-$target.tar.gz" -C "target/$target/release" git-sprout git-worktree-fast
+            archive="git-sprout-$target.tar.gz"
+            tar -czvf "$archive" -C "target/$target/release" git-sprout git-worktree-fast
+            [[ "$(tar -tzf "$archive")" == $'git-sprout\ngit-worktree-fast' ]] || { tar -tzf "$archive"; echo "::error::$archive must hold only git-sprout and git-worktree-fast"; exit 1; }
           done
 
       # 90 days, so a manual republish of a tag can still take the Mac archives from its release build.
