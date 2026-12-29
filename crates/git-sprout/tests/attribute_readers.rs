@@ -155,3 +155,82 @@ fn a_rule_only_the_working_tree_reader_applies_is_left_to_git() {
         );
     }
 }
+
+/// Replace the source rules after the initial comparison, just before git reads
+/// the attributes that decide which paths to clone. The LF file stays untouched.
+/// Stage the edit too, so checking the live source index would fail just as reading
+/// the working tree would.
+#[test]
+fn a_concurrent_attribute_edit_cannot_change_the_checkout() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let sandbox =
+        Sandbox(std::env::temp_dir().join(format!("sprout-attribute-edit-{}", std::process::id())));
+    let source = sandbox.0.join("source");
+    fs::create_dir_all(&source).unwrap();
+    git(&source, &["init", "-q"]);
+    fs::write(source.join(".gitattributes"), "marker text eol=crlf\n").unwrap();
+    fs::write(source.join("marker"), "one\n").unwrap();
+    fs::write(source.join("sibling"), "unchanged\n").unwrap();
+    git(&source, &["add", "."]);
+    git(&source, &["commit", "-qm", "base"]);
+
+    let real_git = PathBuf::from(git(&source, &["--exec-path"])).join("git");
+    let wrapper = sandbox.0.join("git");
+    fs::write(
+        &wrapper,
+        r#"#!/bin/sh
+set -e
+if [ "$1" = -C ] && [ "$3" = check-attr ]; then
+  printf 'marker -text\n' > "$SOURCE/.gitattributes"
+  (unset GIT_INDEX_FILE; "$REAL_GIT" -C "$SOURCE" add .gitattributes)
+  "$REAL_GIT" "$@" > "$OBSERVED"
+  cat "$OBSERVED"
+  exit 0
+fi
+exec "$REAL_GIT" "$@"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(sandbox.0.clone())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+    let destination = sandbox.0.join("target");
+    let observed = sandbox.0.join("observed");
+    let output = Command::new(env!("CARGO_BIN_EXE_git-sprout"))
+        .current_dir(&source)
+        .args(["add", "--detach"])
+        .arg(&destination)
+        .arg("HEAD")
+        .env_clear()
+        .env("HOME", &sandbox.0)
+        .env("PATH", path)
+        .env("REAL_GIT", real_git)
+        .env("SOURCE", &source)
+        .env("OBSERVED", &observed)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(git(&source, &["show", ":.gitattributes"]), "marker -text");
+    assert_eq!(fs::read(destination.join("marker")).unwrap(), b"one\r\n");
+    assert_eq!(
+        fs::read(destination.join(".gitattributes")).unwrap(),
+        b"marker text eol=crlf\n"
+    );
+
+    // A failed clone on ext4 would otherwise hide an incorrect decision.
+    let reported = git_sprout::attributes::parse_check_attr(&fs::read(observed).unwrap());
+    assert_eq!(
+        reported[b"marker".as_slice()]["eol"],
+        git_sprout::attributes::Value::Named("crlf".into())
+    );
+}

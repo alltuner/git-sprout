@@ -67,8 +67,26 @@ impl Git {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let mut child = self
-            .command(directory)
+        self.capture_with_input_and_index(directory, args, input, None)
+    }
+
+    /// Overrides the index only for this git child, leaving the caller's index alone.
+    pub(crate) fn capture_with_input_and_index<I, S>(
+        &self,
+        directory: Option<&Path>,
+        args: I,
+        input: &[u8],
+        index: Option<&Path>,
+    ) -> io::Result<Vec<u8>>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        let mut command = self.command(directory);
+        if let Some(index) = index {
+            command.env("GIT_INDEX_FILE", index);
+        }
+        let mut child = command
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
