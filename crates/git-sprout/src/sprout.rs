@@ -700,7 +700,7 @@ fn clone_one(
     planned: &Planned,
 ) -> io::Result<()> {
     let is_symlink = std::fs::symlink_metadata(source)?.file_type().is_symlink();
-    if planned.mode == 0o120000 && is_symlink {
+    if planned.mode == SYMLINK_MODE && is_symlink {
         let target = std::fs::read_link(source)?;
         return symlink(&target, destination);
     }
@@ -740,9 +740,7 @@ fn symlink(_target: &Path, _link: &Path) -> io::Result<()> {
 /// Permissions are set first: changing them moves ctime, and the stat data has to describe
 /// the file as it is finally left.
 fn conform_to_checkout(path: &Path, planned: &Planned, umask: u32) -> Option<Stat> {
-    if planned.mode != SYMLINK_MODE {
-        set_mode(path, checkout_mode(planned.mode, umask));
-    }
+    set_mode(path, checkout_mode(planned.mode, umask));
     let wanted = FileTime::from_unix_time(i64::from(planned.mtime.secs), planned.mtime.nsecs);
     let mut metadata = Metadata::from_path_no_follow(path).ok()?;
     if Stat::from_fs(&metadata).ok()?.mtime != planned.mtime {
@@ -796,7 +794,14 @@ fn directory_mode(umask: u32) -> u32 {
 #[cfg(unix)]
 fn set_mode(path: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
-    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+    // With core.symlinks=false even a mode 120000 entry is a regular file.
+    // Check the clone itself and skip chmod when permissions already match.
+    let Ok(clone) = path.symlink_metadata() else {
+        return;
+    };
+    if !clone.is_symlink() && clone.permissions().mode() & 0o7777 != mode {
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+    }
 }
 
 #[cfg(not(unix))]
@@ -836,6 +841,38 @@ mod tests {
         assert_eq!(checkout_mode(0o100755, 0o077), 0o700);
         assert_eq!(checkout_mode(0o100644, 0o000), 0o666);
         assert_eq!(directory_mode(0o022), 0o755);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_symlink_stored_as_a_file_takes_the_checkout_umask() {
+        use std::fs;
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        let dir = std::env::temp_dir().join(format!("sprout-link-mode-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let file = dir.join("placeholder");
+        let link = dir.join("link");
+        fs::write(&file, "target").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+        symlink("placeholder", &link).unwrap();
+        let planned = Planned {
+            path: b"link".to_vec(),
+            mode: SYMLINK_MODE,
+            oid: ObjectId::from_hex(&[b'0'; 40]).unwrap(),
+            mtime: Default::default(),
+            size: 6,
+        };
+
+        // With core.symlinks=false the clone is a regular file, even for mode 120000.
+        conform_to_checkout(&file, &planned, 0o077).unwrap();
+        let mode = || fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(), 0o600);
+
+        // A real symlink must never change its target's permissions.
+        conform_to_checkout(&link, &planned, 0o022).unwrap();
+        assert_eq!(mode(), 0o600);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     /// `feature.manyFiles` and `core.splitIndex` are booleans to git, so every spelling it
