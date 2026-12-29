@@ -147,7 +147,12 @@ fn a_late_source_edit_is_not_copied_to_the_new_worktree() {
         let link = source.join("link");
         fs::write(&file, "original").unwrap();
         std::os::unix::fs::symlink("original", &link).unwrap();
-        fs::write(source.join("sub/unchanged"), "keep").unwrap();
+        // Exercise both the small plan and a plan large enough for parallel
+        // verification. Identical blobs must still be checked at every path.
+        let siblings = if format == "sha256" { 128 } else { 1 };
+        for i in 0..siblings {
+            fs::write(source.join(format!("sub/unchanged-{i}")), "original").unwrap();
+        }
         let old = filetime::FileTime::from_system_time(
             SystemTime::now() - std::time::Duration::from_secs(10),
         );
@@ -217,7 +222,7 @@ exec "$SPROUT_TEST_REAL_GIT" "$@"
         {
             let report: serde_json::Value =
                 serde_json::from_slice(&fs::read(stats).unwrap()).unwrap();
-            assert_eq!(report["cloned"], 1, "{report}");
+            assert_eq!(report["cloned"], siblings, "{report}");
             assert_eq!(report["cloned_directories"], 0);
         }
     }

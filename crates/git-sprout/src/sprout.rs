@@ -6,6 +6,8 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use filetime::FileTime;
 use gix_hash::ObjectId;
@@ -674,26 +676,56 @@ fn materialise(
         }
     }
 
-    let records = plan
-        .materialised
-        .iter()
-        .filter_map(|planned| {
-            let target = destination.join(as_path(&planned.path));
-            // The source may have changed since we looked at its index. Only pair
-            // the clone's stat with the planned oid if the clone really contains
-            // those bytes. The final reset checks out every omitted path.
-            if cloned_blob_id(&target, planned)? != planned.oid {
-                return None;
-            }
-            conform_to_checkout(&target, planned, umask).map(|stat| Record {
-                path: planned.path.clone(),
-                mode: planned.mode,
-                oid: planned.oid,
-                stat,
-            })
+    let verify = |planned: &Planned| {
+        let target = destination.join(as_path(&planned.path));
+        // A source edit can race the earlier checks. Only pair the clone's stat
+        // with its oid after checking the snapshot. Git replaces omitted paths.
+        if cloned_blob_id(&target, planned)? != planned.oid {
+            return None;
+        }
+        conform_to_checkout(&target, planned, umask).map(|stat| Record {
+            path: planned.path.clone(),
+            mode: planned.mode,
+            oid: planned.oid,
+            stat,
         })
-        .collect();
+    };
 
+    let paths = &plan.materialised;
+    // A failed clone may indicate two paths alias the same file. Preserve the
+    // sequential order in that case and avoid starting threads for small plans.
+    let workers = if demotion.is_some() || paths.len() < 64 {
+        1
+    } else {
+        thread::available_parallelism().map_or(1, |n| n.get().min(8))
+    };
+    if workers == 1 {
+        return (paths.iter().filter_map(verify).collect(), demotion);
+    }
+
+    // Claim paths individually so large files do not hold up an entire batch.
+    // The scratch index writer sorts the records once all workers have joined.
+    let next = AtomicUsize::new(0);
+    let work = || {
+        std::iter::from_fn(|| paths.get(next.fetch_add(1, Ordering::Relaxed)))
+            .filter_map(verify)
+            .collect::<Vec<_>>()
+    };
+    let records = thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for _ in 1..workers {
+            // If resources are tight the caller can drain the queue on its own.
+            let Ok(handle) = thread::Builder::new().spawn_scoped(scope, work) else {
+                break;
+            };
+            handles.push(handle);
+        }
+        let mut records = work();
+        for handle in handles {
+            records.extend(handle.join().expect("clone verification worker panicked"));
+        }
+        records
+    });
     (records, demotion)
 }
 
