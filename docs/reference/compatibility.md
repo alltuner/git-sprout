@@ -43,3 +43,5 @@ The suite checks itself in two ways. It runs git against git and expects no diff
 - The two worktrees convert files differently (`core.autocrlf`, `core.eol`, `core.symlinks`, `core.ignoreCase`, an attributes file or `attr.tree`).
 
 In the last cases git writes the whole worktree. It also writes any single path that it cannot trust the source for.
+
+Git writes the tracked `.gitattributes` files. When deciding which paths need conversion, git-sprout asks git to read the rules from the target commit. A later edit to the source worktree or its index cannot replace those rules.

@@ -324,7 +324,13 @@ fn populate(git: &Git, destination: &Path, before: &[source::Worktree], stats: &
             .cloned(),
     );
     verified.paths.sort_by(|a, b| a.path.cmp(&b.path));
-    drop_converted_paths(git, &source, &mut verified.paths);
+    drop_converted_paths(
+        git,
+        destination,
+        &destination_index,
+        &target,
+        &mut verified.paths,
+    );
     drop_resized_paths(git, &source, &mut verified.paths);
 
     let plan = plan::assemble(
@@ -489,15 +495,23 @@ fn worktree_attributes(git: &Git, worktree: &Path) -> Option<Vec<u8>> {
 
 /// Removes the paths a checkout would rewrite on its way to the working tree.
 ///
-/// Every remaining path is one where the blob's bytes and the working tree's bytes are the
-/// same thing, which is what makes the index stat cache a sufficient answer. The
-/// attributes are read from the source, which is sound because the plan has already
-/// established that both sides carry the same attribute blobs.
-fn drop_converted_paths(git: &Git, source: &Path, paths: &mut Vec<Planned>) {
+/// A source edit or a concurrent `git add` can change the attributes after the
+/// earlier comparison. Ask git about a private index containing just the target's
+/// attribute blobs. `--cached` reads them the way checkout does, even on versions
+/// of git without `check-attr --source`. Leave the files themselves to git too,
+/// so that a late edit cannot be cloned into the destination.
+fn drop_converted_paths(
+    git: &Git,
+    destination: &Path,
+    destination_index: &Path,
+    target: &tree::Listing,
+    paths: &mut Vec<Planned>,
+) {
+    paths.retain(|planned| !tree::is_attributes_file(&planned.path));
     if paths.is_empty() {
         return;
     }
-    let Ok(endings) = line_endings(git, source) else {
+    let Ok(endings) = line_endings(git, destination) else {
         paths.clear();
         return;
     };
@@ -506,9 +520,37 @@ fn drop_converted_paths(git: &Git, source: &Path, paths: &mut Vec<Planned>) {
         request.extend_from_slice(&planned.path);
         request.push(0);
     }
-    let mut arguments: Vec<&str> = vec!["check-attr", "-z", "--stdin"];
+    let mut arguments: Vec<&str> = vec!["check-attr", "--cached", "-z", "--stdin"];
     arguments.extend(attributes::CONVERTING_ATTRIBUTES);
-    let Ok(output) = git.capture_with_input(Some(source), arguments, &request) else {
+
+    let records: Vec<_> = target
+        .blobs
+        .iter()
+        .filter(|(path, _)| tree::is_attributes_file(path))
+        .map(|(path, blob)| Record {
+            path: path.clone(),
+            mode: blob.mode,
+            oid: blob.oid,
+            stat: Stat::default(),
+        })
+        .collect();
+    // Place this index beside the new worktree's own index, which must stay
+    // untouched. Git treats a missing index as empty, so a tree without
+    // attributes files needs no temporary file.
+    let index =
+        destination_index.with_extension(format!("sprout-attributes-{}", std::process::id()));
+    if let Some(first) = records.first() {
+        if scratch_index::write(&index, first.oid.kind(), &records).is_err() {
+            paths.clear();
+            return;
+        }
+    }
+    let output =
+        git.capture_with_input_and_index(Some(destination), arguments, &request, Some(&index));
+    if !records.is_empty() {
+        let _ = std::fs::remove_file(index);
+    }
+    let Ok(output) = output else {
         paths.clear();
         return;
     };
