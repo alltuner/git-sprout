@@ -312,10 +312,27 @@ jobs:
             def install
               bin.install "git-sprout"
               bin.install "git-worktree-fast"
+              # A link named git to git-sprout. It stays out of bin: a user opts in by
+              # putting this directory first on PATH.
+              (libexec/"shim").install_symlink bin/"git-sprout" => "git"
+            end
+
+            def caveats
+              <<~EOS
+                To send the \`git worktree add\` that editors, agents and scripts run to
+                git-sprout, put the shim first on PATH:
+
+                  export PATH="#{opt_libexec}/shim:\$PATH"
+
+                Then run \`git sprout shim status\` to check it.
+              EOS
             end
 
             test do
               assert_match version.to_s, shell_output("#{bin}/git-sprout --version")
+              shim = libexec/"shim/git"
+              assert_predicate shim, :symlink?
+              assert_equal (bin/"git-sprout").realpath, shim.realpath
             end
           end
           RUBY
