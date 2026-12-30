@@ -12,6 +12,18 @@ use crate::stats::Stats;
 /// nested shim invocations run it directly instead of searching PATH again.
 pub const REAL_GIT_VAR: &str = "SPROUT_REAL_GIT";
 
+/// How many shims started one another to reach this one. Every legitimate nesting
+/// (git runs a hook or an alias, which runs git) adds one level; a wrapper `git` on
+/// PATH that runs `git` again adds one per turn and never ends.
+const DEPTH_VAR: &str = "SPROUT_SHIM_DEPTH";
+
+/// Far more levels than git, a hook and git again ever need.
+const MAX_DEPTH: u32 = 16;
+
+/// Marks a shim directory whose `git.exe` copy git-sprout placed there.
+#[cfg(not(unix))]
+const MARKER_FILE: &str = ".git-sprout-shim";
+
 /// The file name git has on PATH.
 #[cfg(windows)]
 const GIT_FILE: &str = "git.exe";
@@ -45,6 +57,21 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
             return ExitCode::from(128);
         }
     };
+    let depth = std::env::var(DEPTH_VAR)
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(0);
+    if depth >= MAX_DEPTH {
+        eprintln!(
+            "git-sprout: the git shim has started itself {depth} times; it was about to run \
+             {real}, which leads back to the shim. Set {REAL_GIT_VAR} to the real git, or \
+             put the shim after {directory} on PATH.",
+            real = real.display(),
+            directory = real.parent().unwrap_or(&real).display(),
+        );
+        return ExitCode::from(128);
+    }
+    std::env::set_var(DEPTH_VAR, (depth + 1).to_string());
     std::env::set_var(REAL_GIT_VAR, &real);
 
     match argv::parse_git(&args) {
@@ -80,8 +107,7 @@ fn choose_real_git(
     this: &Path,
     shim_dir: Option<&Path>,
 ) -> Result<PathBuf, String> {
-    if let Some(named) = named.filter(|value| !value.is_empty()) {
-        let named = PathBuf::from(named);
+    if let Some(named) = usable(named) {
         if same_file(&named, this) {
             return Err(format!(
                 "{REAL_GIT_VAR} names the git shim itself ({}); \
@@ -106,10 +132,12 @@ fn choose_real_git(
 /// or a shim, so that a shim on PATH never receives git-sprout's own calls. When there
 /// is none, the plain name is left to the operating system's search.
 pub fn real_git_for_tool() -> OsString {
-    if let Some(named) = std::env::var_os(REAL_GIT_VAR).filter(|value| !value.is_empty()) {
-        return named;
-    }
     let found = std::env::current_exe().ok().and_then(|this| {
+        if let Some(named) = usable(std::env::var_os(REAL_GIT_VAR)) {
+            if !same_file(&named, &this) {
+                return Some(named);
+            }
+        }
         let path = std::env::var_os("PATH").unwrap_or_default();
         find_real_git(&path, &this, shim_dir().as_deref())
     });
@@ -119,13 +147,29 @@ pub fn real_git_for_tool() -> OsString {
     }
 }
 
-/// The first executable `git` in `path` that is not `this` and not in `shim_dir`.
+/// The value of [`REAL_GIT_VAR`], if it still names something git-sprout can run from
+/// any directory. Every child of git inherits the variable, so it can outlive the git
+/// it named (an upgrade, an uninstall); a value that no longer works is ignored and
+/// PATH is searched again.
+fn usable(named: Option<OsString>) -> Option<PathBuf> {
+    let named = PathBuf::from(named?);
+    (named.is_absolute() && is_executable(&named)).then_some(named)
+}
+
+/// The first executable `git` in `path` that is not `this` and not in `shim_dir`, as
+/// an absolute path, so that it still names the same file after a hook or an alias
+/// changes directory.
+///
+/// An empty entry means the current directory to a POSIX shell. It is skipped: running
+/// a `git` from whatever directory a command happens to start in is never what the
+/// shim should do.
 fn find_real_git(path: &OsStr, this: &Path, shim_dir: Option<&Path>) -> Option<PathBuf> {
     std::env::split_paths(path)
         .filter(|directory| !directory.as_os_str().is_empty())
         .filter(|directory| shim_dir.is_none_or(|shim| !same_file(directory, shim)))
         .map(|directory| directory.join(GIT_FILE))
         .find(|candidate| is_executable(candidate) && !same_file(candidate, this))
+        .map(|candidate| std::path::absolute(&candidate).unwrap_or(candidate))
 }
 
 /// The first executable `git` in `path`, whatever it is.
@@ -236,8 +280,13 @@ fn install(directory: &Path) -> Result<(), String> {
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))?;
     let shim = directory.join(GIT_FILE);
     if std::fs::symlink_metadata(&shim).is_ok() {
-        std::fs::remove_file(&shim)
-            .map_err(|error| format!("cannot replace {}: {error}", shim.display()))?;
+        refuse_unless_ours(&shim)?;
+        std::fs::remove_file(&shim).map_err(|error| {
+            format!(
+                "cannot replace {}: {error}; close every program that runs git, then try again",
+                shim.display()
+            )
+        })?;
     }
     place(&target, &shim).map_err(|error| format!("cannot create {}: {error}", shim.display()))?;
 
@@ -256,10 +305,44 @@ fn place(target: &Path, shim: &Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(target, shim)
 }
 
-/// A copy: a symlink needs administrator rights or developer mode on Windows.
+/// A copy: a symlink needs administrator rights or developer mode on Windows. The
+/// marker beside it lets a later install or uninstall tell it from a file git-sprout
+/// did not place.
 #[cfg(not(unix))]
 fn place(target: &Path, shim: &Path) -> std::io::Result<()> {
-    std::fs::copy(target, shim).map(|_| ())
+    std::fs::copy(target, shim)?;
+    std::fs::write(shim.with_file_name(MARKER_FILE), b"")
+}
+
+/// Fails unless the `git` in the shim directory is one git-sprout placed. A file of
+/// someone else's is never replaced or removed.
+fn refuse_unless_ours(shim: &Path) -> Result<(), String> {
+    if is_ours(shim) {
+        return Ok(());
+    }
+    Err(format!(
+        "{} exists and git-sprout did not place it there; remove it yourself if you \
+         no longer need it",
+        shim.display()
+    ))
+}
+
+/// A symlink to this binary, or to any binary named like git-sprout (an older or
+/// removed install).
+#[cfg(unix)]
+fn is_ours(shim: &Path) -> bool {
+    let Ok(target) = std::fs::read_link(shim) else {
+        return false;
+    };
+    let named_like_sprout = target
+        .file_name()
+        .is_some_and(|name| name == "git-sprout" || name == "git-worktree-fast");
+    named_like_sprout || std::env::current_exe().is_ok_and(|this| same_file(shim, &this))
+}
+
+#[cfg(not(unix))]
+fn is_ours(shim: &Path) -> bool {
+    shim.with_file_name(MARKER_FILE).is_file()
 }
 
 #[cfg(windows)]
@@ -278,8 +361,11 @@ fn uninstall(directory: &Path) -> Result<(), String> {
         println!("No git shim is installed at {}.", shim.display());
         return Ok(());
     }
+    refuse_unless_ours(&shim)?;
     std::fs::remove_file(&shim)
         .map_err(|error| format!("cannot remove {}: {error}", shim.display()))?;
+    #[cfg(not(unix))]
+    let _ = std::fs::remove_file(directory.join(MARKER_FILE));
     let _ = std::fs::remove_dir(directory);
     println!("Removed the git shim from {}.", shim.display());
     println!(
@@ -379,7 +465,8 @@ fn shim_state(shim: &Path) -> ShimState {
     let current = std::env::current_exe().and_then(std::fs::read);
     match current {
         Ok(current) if current == installed => ShimState::Current,
-        _ => ShimState::Other("an older copy of git-sprout".to_string()),
+        _ if is_ours(shim) => ShimState::Other("an older copy of git-sprout".to_string()),
+        _ => ShimState::Other("a file git-sprout did not place".to_string()),
     }
 }
 
@@ -519,6 +606,95 @@ mod tests {
             .expect_err("a shim alone on PATH must not run itself");
         assert!(error.contains("no git on PATH"), "{error}");
         assert!(choose_real_git(Some(OsString::new()), &path, &this, None).is_err());
+    }
+
+    #[test]
+    fn ignores_a_named_git_that_no_longer_works() {
+        let scratch = Scratch::new("named-stale");
+        let this = scratch.git_in("shim", b"this binary");
+        let real = scratch.git_in("real", b"real git");
+        let path = path_of(&[this.parent().unwrap(), real.parent().unwrap()]);
+        for named in [
+            scratch
+                .0
+                .join("uninstalled")
+                .join(GIT_FILE)
+                .into_os_string(),
+            OsString::from("relative/git"),
+            scratch.0.clone().into_os_string(),
+        ] {
+            assert_eq!(
+                choose_real_git(Some(named.clone()), &path, &this, None),
+                Ok(real.clone()),
+                "{named:?}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_a_git_in_a_relative_directory_as_an_absolute_path() {
+        let scratch = Scratch::new("relative");
+        let this = scratch.git_in("shim", b"this binary");
+        let real = scratch.git_in("real", b"real git");
+        // A relative PATH entry, spelled relative to the test's working directory.
+        let cwd = std::env::current_dir().unwrap();
+        let relative = pathdiff(real.parent().unwrap(), &cwd);
+        assert!(relative.is_relative());
+        let path = path_of(&[this.parent().unwrap(), &relative]);
+        let found = find_real_git(&path, &this, None).expect("a git");
+        assert!(found.is_absolute(), "{}", found.display());
+        assert!(same_file(&found, &real));
+    }
+
+    /// `target` spelled relative to `base`, by climbing to the filesystem root.
+    #[cfg(unix)]
+    fn pathdiff(target: &Path, base: &Path) -> PathBuf {
+        let mut relative = PathBuf::new();
+        for _ in base.components().skip(1) {
+            relative.push("..");
+        }
+        relative.join(
+            target
+                .strip_prefix(target.ancestors().last().unwrap())
+                .unwrap(),
+        )
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_and_uninstall_leave_a_foreign_git_alone() {
+        let scratch = Scratch::new("foreign");
+        let directory = scratch.0.join("shim");
+        std::fs::create_dir_all(&directory).unwrap();
+        let foreign = directory.join(GIT_FILE);
+        std::fs::write(&foreign, b"someone else's git").unwrap();
+        assert!(install(&directory).is_err());
+        assert!(uninstall(&directory).is_err());
+        assert_eq!(std::fs::read(&foreign).unwrap(), b"someone else's git");
+
+        std::fs::remove_file(&foreign).unwrap();
+        std::os::unix::fs::symlink("/usr/bin/true", &foreign).unwrap();
+        assert!(install(&directory).is_err());
+        assert!(uninstall(&directory).is_err());
+        assert_eq!(
+            std::fs::read_link(&foreign).unwrap(),
+            Path::new("/usr/bin/true")
+        );
+    }
+
+    #[test]
+    fn install_replaces_and_uninstall_removes_its_own_shim() {
+        let scratch = Scratch::new("own");
+        let directory = scratch.0.join("shim");
+        install(&directory).expect("install");
+        install(&directory).expect("install over its own shim");
+        assert!(matches!(
+            shim_state(&directory.join(GIT_FILE)),
+            ShimState::Current
+        ));
+        uninstall(&directory).expect("uninstall");
+        assert!(std::fs::symlink_metadata(directory.join(GIT_FILE)).is_err());
     }
 
     #[cfg(unix)]

@@ -90,7 +90,9 @@ The command places the shim in its own directory and prints the line that puts t
 | Linux, macOS | a symbolic link named `git` to `git-sprout` | `$XDG_DATA_HOME/git-sprout/shim`, or `~/.local/share/git-sprout/shim` |
 | Windows | a copy of `git-sprout.exe` named `git.exe` | `%LOCALAPPDATA%\git-sprout\shim` |
 
-On Windows, a symbolic link needs administrator rights, so the shim is a copy. Run `git sprout shim install` again after you upgrade git-sprout.
+On Windows, a symbolic link needs administrator rights, so the shim is a copy. It does not change when you upgrade git-sprout. Run `git sprout shim install` again after each upgrade. The command fails while a program runs git through the shim, so close those programs first.
+
+If a file named `git` that git-sprout did not place is already in the shim directory, `install` and `uninstall` leave it alone and stop with an error.
 
 ### Check it
 

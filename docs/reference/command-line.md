@@ -48,7 +48,8 @@ git's global options before the subcommand (`-C`, `-c`, `--config-env`, `--git-d
 | `SPROUT_DISABLE=1` | Do not clone. Run plain `git worktree add`. |
 | `SPROUT_STATS=1` | Print what the run did, as one JSON line on stderr, prefixed with `sprout-stats: `. |
 | `SPROUT_STATS_FILE` | With `SPROUT_STATS=1`, append the JSON line to this file instead. |
-| `SPROUT_REAL_GIT` | The git that git-sprout runs. The shim sets it to the real git it found on `PATH`, so that the commands it starts do not search again. |
+| `SPROUT_REAL_GIT` | The git that git-sprout runs. The shim sets it to the real git it found on `PATH`, so that the commands it starts do not search again. A value that is not an absolute path to an executable file is ignored. |
+| `SPROUT_SHIM_DEPTH` | Set by the shim: how many shims started one another. At 16 the shim stops with an error, because a wrapper `git` on `PATH` after the shim leads back to it. |
 
 [Check that it cloned](/docs/guides/check-that-it-cloned/) describes the fields of the statistics line.
 

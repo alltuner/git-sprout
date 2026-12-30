@@ -102,6 +102,7 @@ fn isolated(program: &Path, cwd: &Path, path: &std::ffi::OsStr) -> Command {
         .current_dir(cwd)
         .env("PATH", path)
         .env_remove("SPROUT_REAL_GIT")
+        .env_remove("SPROUT_SHIM_DEPTH")
         .env_remove("SPROUT_DISABLE")
         .env_remove("SPROUT_STATS")
         .env_remove("SPROUT_STATS_FILE")
@@ -364,4 +365,119 @@ fn sprout_disable_sends_worktree_add_to_git() {
     assert_eq!(record["fell_back"], true);
     assert_eq!(record["fallback_reason"], "SPROUT_DISABLE=1");
     assert!(destination.join("README").is_file());
+}
+
+#[cfg(unix)]
+fn executable(path: &Path, script: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::write(path, script).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A wrapper `git` after the shim on PATH that runs `git` again leads back to the shim
+/// every time. The shim stops with a message instead of looping forever.
+#[cfg(unix)]
+#[test]
+fn a_wrapper_that_leads_back_to_the_shim_stops() {
+    let sandbox = Sandbox::new("wrapper-loop");
+    let shim_dir = sandbox.shim_dir();
+    let wrappers = sandbox.0.join("wrappers");
+    fs::create_dir(&wrappers).unwrap();
+    executable(&wrappers.join("git"), "#!/bin/sh\nexec git \"$@\"\n");
+    let path = std::env::join_paths(
+        [shim_dir.clone(), wrappers.clone()]
+            .into_iter()
+            .chain(std::env::split_paths(&real_path())),
+    )
+    .unwrap();
+
+    let output = isolated(&shim_in(&shim_dir), &sandbox.0, &path)
+        .arg("version")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(128), "{}", stderr(&output));
+    let message = stderr(&output);
+    assert!(message.contains("started itself 16 times"), "{message}");
+    assert!(
+        message.contains(&wrappers.join("git").display().to_string()),
+        "{message}"
+    );
+    assert!(message.contains("SPROUT_REAL_GIT"), "{message}");
+}
+
+/// git runs a hook, the hook runs git: each level goes through the shim and works.
+#[cfg(unix)]
+#[test]
+fn a_hook_that_runs_git_works_through_the_shim() {
+    let sandbox = Sandbox::new("hook");
+    let (repo, _) = repository(&sandbox);
+    let shim_dir = sandbox.shim_dir();
+    let record = sandbox.0.join("hook-saw");
+    executable(
+        &repo.join(".git").join("hooks").join("post-commit"),
+        &format!("#!/bin/sh\ngit rev-parse HEAD > '{}'\n", record.display()),
+    );
+    let output = isolated(&shim_in(&shim_dir), &repo, &with_shim_first(&shim_dir))
+        .args(["commit", "-q", "--allow-empty", "-m", "hooked"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        fs::read_to_string(&record).unwrap().trim(),
+        plain_git(&repo, &["rev-parse", "HEAD"])
+    );
+}
+
+/// A relative PATH entry is exported as an absolute path, so git started by an alias
+/// in another directory still finds it.
+#[cfg(unix)]
+#[test]
+fn a_git_found_through_a_relative_path_entry_works_from_another_directory() {
+    let sandbox = Sandbox::new("relative");
+    let (repo, _) = repository(&sandbox);
+    let shim_dir = sandbox.shim_dir();
+    let real = Path::new(&plain_git(&repo, &["--exec-path"])).join("git");
+    let relative = repo.join("rel");
+    fs::create_dir(&relative).unwrap();
+    std::os::unix::fs::symlink(&real, relative.join("git")).unwrap();
+    let path = std::env::join_paths(
+        [shim_dir.clone(), PathBuf::from("rel")]
+            .into_iter()
+            .chain(std::env::split_paths(&real_path())),
+    )
+    .unwrap();
+    let output = isolated(&shim_in(&shim_dir), &repo, &path)
+        .args([
+            "-c",
+            "alias.elsewhere=!cd / && printf '%s\\n' \"$SPROUT_REAL_GIT\" && git version",
+            "elsewhere",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let named = stdout.lines().next().unwrap();
+    let named = Path::new(named);
+    assert!(named.is_absolute(), "{}", named.display());
+    assert_eq!(named.file_name().unwrap(), "git");
+    assert_eq!(
+        fs::canonicalize(named.parent().unwrap()).unwrap(),
+        fs::canonicalize(&relative).unwrap()
+    );
+    assert!(stdout.contains("git version"), "{stdout}");
+}
+
+/// A SPROUT_REAL_GIT inherited from before an upgrade or an uninstall is ignored.
+#[test]
+fn a_stale_real_git_is_ignored() {
+    let sandbox = Sandbox::new("stale");
+    let (repo, head) = repository(&sandbox);
+    let shim_dir = sandbox.shim_dir();
+    let output = isolated(&shim_in(&shim_dir), &repo, &with_shim_first(&shim_dir))
+        .env("SPROUT_REAL_GIT", sandbox.0.join("gone").join("git"))
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), head);
 }
