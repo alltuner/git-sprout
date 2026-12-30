@@ -1,5 +1,5 @@
 // ABOUTME: Runs git and reads its answers, keeping git the authority on git behaviour.
-// ABOUTME: Carries the caller's global options so every child sees the same repository.
+// ABOUTME: Finds the repository the caller named, and runs commands for one worktree in it alone.
 
 use std::ffi::{OsStr, OsString};
 use std::io;

@@ -30,7 +30,7 @@ impl Sandbox {
             std::process::id()
         ));
         fs::create_dir_all(&root).unwrap();
-        Sandbox(fs::canonicalize(root).unwrap())
+        Sandbox(root)
     }
 }
 
