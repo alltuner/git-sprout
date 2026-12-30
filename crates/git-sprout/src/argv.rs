@@ -161,6 +161,29 @@ fn take_globals(args: &[OsString]) -> Option<(Vec<OsString>, &[OsString])> {
     Some((globals, rest))
 }
 
+/// Git's global options that name the repository or its work tree.
+const REPOSITORY_GLOBALS: &[&str] = &["--git-dir", "--work-tree", "--bare"];
+
+/// The global options from [`take_globals`] without the ones that name the repository or
+/// its work tree, for a git that is pointed at one worktree in particular.
+pub fn without_repository_globals(globals: &[OsString]) -> Vec<OsString> {
+    let mut kept = Vec::new();
+    let mut tokens = globals.iter();
+    while let Some(token) = tokens.next() {
+        let text = token.to_str().unwrap_or_default();
+        let name = split_assignment(text).map_or(text, |(name, _)| name);
+        let value = GLOBAL_WITH_VALUE
+            .contains(&text)
+            .then(|| tokens.next())
+            .flatten();
+        if !REPOSITORY_GLOBALS.contains(&name) {
+            kept.push(token.clone());
+            kept.extend(value.cloned());
+        }
+    }
+    kept
+}
+
 /// Parses the argument tail the binary was invoked with.
 pub fn parse(args: &[OsString]) -> Invocation {
     if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
@@ -606,6 +629,42 @@ mod tests {
             ]
         );
         assert_eq!(add.path, OsString::from("../wt"));
+    }
+
+    /// Only the options that name the repository go, in either spelling, and a value
+    /// that merely looks like one of them stays with the option it belongs to.
+    #[test]
+    fn a_worktree_git_drops_the_options_that_name_the_repository() {
+        let globals = argv(&[
+            "-C",
+            "/repo",
+            "--git-dir=/repo/.git",
+            "--git-dir",
+            "/repo/.git",
+            "--work-tree=/repo",
+            "--work-tree",
+            "/repo",
+            "--bare",
+            "-c",
+            "--git-dir=x",
+            "--config-env=user.name=NAME",
+            "--namespace",
+            "ns",
+            "--no-optional-locks",
+        ]);
+        assert_eq!(
+            strings(&without_repository_globals(&globals)),
+            [
+                "-C",
+                "/repo",
+                "-c",
+                "--git-dir=x",
+                "--config-env=user.name=NAME",
+                "--namespace",
+                "ns",
+                "--no-optional-locks",
+            ]
+        );
     }
 
     #[test]
