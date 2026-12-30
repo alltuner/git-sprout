@@ -233,6 +233,74 @@ fn an_agent_shaped_worktree_add_is_accelerated_through_the_shim() {
     );
 }
 
+/// Claude Code runs its `worktree add` with `GIT_DIR`, `GIT_WORK_TREE` and
+/// `GIT_COMMON_DIR` naming the source checkout, and puts the worktree inside it. The new
+/// worktree gets every file, and the source keeps its uncommitted edit and its index.
+#[test]
+fn an_agent_worktree_add_under_the_source_repository_environment_keeps_the_source() {
+    let sandbox = Sandbox::new("agent-environment");
+    let (repo, head) = repository(&sandbox);
+    fs::write(repo.join(".git").join("info").join("exclude"), ".claude/\n").unwrap();
+    fs::write(repo.join("README"), "a fixture\nan uncommitted edit\n").unwrap();
+    let index = repo.join(".git").join("index");
+    let index_before = fs::read(&index).unwrap();
+    let shim_dir = sandbox.shim_dir();
+    let stats_file = sandbox.0.join("stats.jsonl");
+    let destination = repo.join(".claude").join("worktrees").join("task");
+
+    let output = isolated(&shim_in(&shim_dir), &repo, &with_shim_first(&shim_dir))
+        .args(agent_globals())
+        .args(["worktree", "add", "--no-track", "-B", "worktree-task"])
+        .arg(&destination)
+        .arg(format!("{head}^{{commit}}"))
+        .env("GIT_DIR", repo.join(".git"))
+        .env("GIT_WORK_TREE", &repo)
+        .env("GIT_COMMON_DIR", repo.join(".git"))
+        .env("SPROUT_STATS", "1")
+        .env("SPROUT_STATS_FILE", &stats_file)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    assert!(
+        fs::read(&index).unwrap() == index_before,
+        "the source index was rewritten"
+    );
+    assert_eq!(
+        fs::read_to_string(repo.join("README")).unwrap(),
+        "a fixture\nan uncommitted edit\n"
+    );
+    let status = isolated(Path::new("git"), &repo, &real_path())
+        .args(["status", "--porcelain"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&status.stdout), " M README\n");
+
+    assert_eq!(plain_git(&destination, &["rev-parse", "HEAD"]), head);
+    assert_eq!(
+        plain_git(
+            &destination,
+            &["status", "--porcelain", "--untracked-files=all"]
+        ),
+        ""
+    );
+    assert_eq!(
+        fs::read_to_string(destination.join("README")).unwrap(),
+        "a fixture\n"
+    );
+    assert_eq!(
+        fs::read_to_string(destination.join("src").join("file3.txt")).unwrap(),
+        "contents of file 3\n".repeat(200)
+    );
+
+    let record: serde_json::Value =
+        serde_json::from_str(fs::read_to_string(&stats_file).unwrap().trim()).unwrap();
+    let reason = record["fallback_reason"].as_str().unwrap_or("");
+    if !reason.starts_with("cloning a file failed") {
+        assert!(record["cloned"].as_u64().unwrap() > 0, "{record}");
+    }
+}
+
 #[test]
 fn other_commands_pass_through_unchanged() {
     let sandbox = Sandbox::new("passthrough");

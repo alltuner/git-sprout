@@ -1,5 +1,5 @@
 // ABOUTME: Runs git and reads its answers, keeping git the authority on git behaviour.
-// ABOUTME: Carries the caller's global options so every child sees the same repository.
+// ABOUTME: Finds the repository the caller named, and runs commands for one worktree in it alone.
 
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -15,25 +15,69 @@ pub fn program() -> &'static OsStr {
     PROGRAM.get_or_init(crate::shim::real_git_for_tool)
 }
 
+/// The variables that place git in one worktree: its git directory, work tree, common
+/// directory, index and prefix, from git's `local_repo_env` (environment.c), plus
+/// `GIT_CONFIG`, which makes `git config` read a file checkout never reads. The rest of
+/// that list describes what every worktree of the repository shares, its object store,
+/// replacements, grafts and shallow file, and stays, as it does for the checkout child
+/// of `git worktree add`, along with the configuration `-c` passes down.
+const WORKTREE_ENVIRONMENT: &[&str] = &[
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_PREFIX",
+    "GIT_CONFIG",
+];
+
 /// Invokes git with a fixed set of global options in front of every subcommand.
 #[derive(Debug, Clone)]
 pub struct Git {
     globals: Vec<OsString>,
+    /// The globals without the options that name the repository or its work tree.
+    worktree_globals: Vec<OsString>,
 }
 
 impl Git {
     pub fn new(globals: Vec<OsString>) -> Self {
-        Git { globals }
+        let worktree_globals = crate::argv::without_repository_globals(&globals);
+        Git {
+            globals,
+            worktree_globals,
+        }
     }
 
+    /// With no directory, git finds the repository the way the caller's own git would,
+    /// through the caller's globals and environment. A directory is the root of one
+    /// worktree, and git runs there in that worktree alone: nothing the caller set to
+    /// place git in a worktree reaches it, so git finds the worktree from the `.git` in
+    /// that directory. Otherwise a `GIT_DIR` naming the source checkout would make every
+    /// command meant for the new worktree act on the source. `git worktree add` keeps its
+    /// own checkout child in the new worktree too, by naming it in `GIT_DIR`.
+    ///
+    /// A directory without a `.git` is no worktree, and git would take whatever
+    /// repository it found further up. Naming the missing `.git` makes git fail instead.
+    ///
     /// The caller's globals come first so that a `-C` of ours, which is always absolute,
     /// still decides where git runs: repeated `-C` options are applied in order.
     fn command(&self, directory: Option<&Path>) -> Command {
         let mut command = Command::new(program());
-        command.args(&self.globals);
-        if let Some(directory) = directory {
-            command.arg("-C").arg(directory);
+        let Some(directory) = directory else {
+            command.args(&self.globals);
+            return command;
+        };
+        for name in WORKTREE_ENVIRONMENT {
+            command.env_remove(name);
         }
+        let dot_git = directory.join(".git");
+        if !dot_git.exists() {
+            command.env("GIT_DIR", dot_git);
+        }
+        command
+            .args(&self.worktree_globals)
+            .arg("-C")
+            .arg(directory);
         command
     }
 
