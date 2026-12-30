@@ -1,6 +1,9 @@
 # ABOUTME: Short texts that open a version on the changelog page, written by hand for the releases that need one.
 # ABOUTME: The key is the version without "v". The build fails if the changelog has no such version.
 
+"0.1.10": |
+  This release fixes a data-loss bug. When `GIT_DIR` named the source repository, as it does inside Git hooks and when a coding agent creates a worktree, Sprout could reset the source checkout and lose its uncommitted changes. Sprout now leaves the source alone. It also adds a `git` shim, so tools that start Git themselves get cloned worktrees too: run `git sprout shim install`, or with Homebrew put `$(brew --prefix)/opt/git-sprout/libexec/shim` first on PATH.
+
 "0.1.9": |
   Sprout now takes Git attributes from the commit it checks out, so an edit to the source checkout during a sprout can no longer change how files are converted. With `core.symlinks=false`, symlinks stored as files now get the checkout umask.
 
