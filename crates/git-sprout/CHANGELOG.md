@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.11](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.10...git-sprout-v0.1.11) (2026-12-30)
+
+
+### Bug Fixes
+
+* shim status and install ignore the exec path git puts first on PATH ([#90](https://github.com/alltuner/git-sprout/issues/90)) ([c356eb5](https://github.com/alltuner/git-sprout/commit/c356eb5ed26620c93cc1b51e80a21b10ea913c09))
+
 ## [0.1.10](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.9...git-sprout-v0.1.10) (2026-12-30)
 
 
