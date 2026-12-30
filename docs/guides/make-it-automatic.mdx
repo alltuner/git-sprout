@@ -77,7 +77,19 @@ A shell function only affects your interactive shell. Editors, worktree managers
 
 The shim sends `git worktree add` to git-sprout, also after git's global options such as `-C <dir>` and `-c <name>=<value>`. It runs every other command with the real git, with the same arguments, input, environment and exit status. On Linux and macOS it replaces itself with the real git, so a command that is not `worktree add` costs only one more program start.
 
-### Install it
+### Install it with Homebrew
+
+The Homebrew formula ships the shim as a link named `git` in its own directory. It does not put the link in Homebrew's `bin`, so installing git-sprout does not change which git you run. To turn the shim on, put that directory first on `PATH` in your shell's startup file:
+
+```sh
+export PATH="$(brew --prefix)/opt/git-sprout/libexec/shim:$PATH"
+```
+
+The path goes through Homebrew's `opt` link, so it still works after an upgrade. You do not run `git sprout shim install` for this. If you run it anyway while this directory is first on `PATH`, it says so and installs nothing.
+
+### Install it with another method
+
+For cargo, a release archive, mise or any other install method, run:
 
 ```sh
 git sprout shim install
@@ -100,7 +112,7 @@ If a file named `git` that git-sprout did not place is already in the shim direc
 git sprout shim status
 ```
 
-The command reports where the shim is, whether `git` on `PATH` runs it, and which real git it runs. It exits with status 0 only when `git` on `PATH` reaches the shim. To see that a tool's `worktree add` cloned, set `SPROUT_STATS=1` and `SPROUT_STATS_FILE` in the tool's environment. See [Check that it cloned](/docs/guides/check-that-it-cloned/).
+The command reports where the shim is, whether `git` on `PATH` runs it, and which real git it runs. A shim counts when it is the one `shim install` placed or any other link to this git-sprout, such as the Homebrew one. The report names the path it found. The command exits with status 0 only when the first `git` on `PATH` reaches git-sprout. To see that a tool's `worktree add` cloned, set `SPROUT_STATS=1` and `SPROUT_STATS_FILE` in the tool's environment. See [Check that it cloned](/docs/guides/check-that-it-cloned/).
 
 ### Remove it
 
@@ -108,7 +120,7 @@ The command reports where the shim is, whether `git` on `PATH` runs it, and whic
 git sprout shim uninstall
 ```
 
-Then remove the `PATH` line from your shell's startup file. `SPROUT_DISABLE=1` turns the shim off without removing it: `git worktree add` then goes to plain git.
+`uninstall` removes only the shim that `shim install` placed. For the Homebrew shim, remove its directory from `PATH`. Then remove the `PATH` line from your shell's startup file. `SPROUT_DISABLE=1` turns the shim off without removing it: `git worktree add` then goes to plain git.
 
 ### Limits
 

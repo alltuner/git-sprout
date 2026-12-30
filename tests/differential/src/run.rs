@@ -141,7 +141,12 @@ fn shim_dir(workspace: &Workspace, bin: &Path) -> std::io::Result<PathBuf> {
         }
         #[cfg(not(unix))]
         {
-            let staging = directory.join(format!("{name}.{}", std::process::id()));
+            // Unique per thread: cases run in parallel threads of one process.
+            let staging = directory.join(format!(
+                "{name}.{}.{:?}",
+                std::process::id(),
+                std::thread::current().id()
+            ));
             std::fs::copy(bin, &staging).and_then(|_| std::fs::rename(&staging, &shim))
         }
     };

@@ -549,3 +549,59 @@ fn a_stale_real_git_is_ignored() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), head);
 }
+
+/// `git sprout shim <action>` with the given PATH and an empty data directory, so the
+/// shim directory git-sprout manages is not one that PATH names.
+#[cfg(unix)]
+fn shim_command(sandbox: &Sandbox, action: &str, path: &std::ffi::OsStr) -> Output {
+    let data = sandbox.0.join("data");
+    isolated(
+        Path::new(env!("CARGO_BIN_EXE_git-sprout")),
+        &sandbox.0,
+        path,
+    )
+    .env("XDG_DATA_HOME", &data)
+    .args(["shim", action])
+    .output()
+    .unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn status_accepts_a_link_to_the_binary_outside_its_own_shim_directory() {
+    let sandbox = Sandbox::new("status-other-link");
+    let link_dir = sandbox.shim_dir();
+    let output = shim_command(&sandbox, "status", &with_shim_first(&link_dir));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}{}", stderr(&output));
+    assert!(
+        stdout.contains(&format!(
+            "git runs the shim at {}",
+            shim_in(&link_dir).display()
+        )),
+        "{stdout}"
+    );
+    assert!(stdout.contains("none in"), "{stdout}");
+}
+
+#[cfg(unix)]
+#[test]
+fn status_fails_when_the_first_git_is_not_git_sprout() {
+    let sandbox = Sandbox::new("status-real-git");
+    let output = shim_command(&sandbox, "status", &real_path());
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("not the shim"), "{stdout}");
+}
+
+#[cfg(unix)]
+#[test]
+fn install_leaves_a_shim_that_is_already_first_on_path_alone() {
+    let sandbox = Sandbox::new("install-other-link");
+    let link_dir = sandbox.shim_dir();
+    let output = shim_command(&sandbox, "install", &with_shim_first(&link_dir));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}{}", stderr(&output));
+    assert!(stdout.contains("already runs git-sprout"), "{stdout}");
+    assert!(!sandbox.0.join("data").exists());
+}

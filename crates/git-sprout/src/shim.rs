@@ -275,6 +275,13 @@ fn install_target() -> Result<PathBuf, String> {
 }
 
 fn install(directory: &Path) -> Result<(), String> {
+    if let Some(existing) = shim_on_path_outside(directory) {
+        println!(
+            "`git` on PATH already runs git-sprout through {}. No shim installed.",
+            existing.display()
+        );
+        return Ok(());
+    }
     let target = install_target()?;
     std::fs::create_dir_all(directory)
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))?;
@@ -297,6 +304,17 @@ fn install(directory: &Path) -> Result<(), String> {
     println!();
     println!("Then open a new shell and run `git sprout shim status`.");
     Ok(())
+}
+
+/// The first `git` on PATH when it is this binary under another path than `directory`,
+/// such as the link a package manager provides.
+fn shim_on_path_outside(directory: &Path) -> Option<PathBuf> {
+    let this = std::env::current_exe().ok()?;
+    let first = first_git(&std::env::var_os("PATH").unwrap_or_default())?;
+    let inside = first
+        .parent()
+        .is_some_and(|parent| same_file(parent, directory));
+    (same_file(&first, &this) && !inside).then_some(first)
 }
 
 /// A symlink, so the shim always runs the installed binary.
@@ -375,57 +393,61 @@ fn uninstall(directory: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Reports whether the shim is installed, current and first on PATH. Exits 0 only
-/// when a `git` started from PATH reaches it.
+/// Reports whether `git` on PATH reaches this git-sprout, and which real git it runs.
+/// The shim can be the one in `directory` or any other link to this binary, such as
+/// the one a package manager provides. Exits 0 only when `git` on PATH reaches it.
 fn status(directory: &Path) -> ExitCode {
     let shim = directory.join(GIT_FILE);
-    let mut active = true;
-
-    match shim_state(&shim) {
-        ShimState::Missing => {
-            println!("shim:     not installed (run `git sprout shim install`)");
-            active = false;
-        }
-        ShimState::Current => println!("shim:     {}", shim.display()),
-        ShimState::Other(detail) => {
-            println!(
-                "shim:     {} runs {detail}, not this git-sprout \
-                 (run `git sprout shim install` again)",
-                shim.display()
-            );
-            active = false;
-        }
-    }
-
     let path = std::env::var_os("PATH").unwrap_or_default();
-    match first_git(&path) {
-        Some(first) if same_file(&first, &shim) => println!("PATH:     git runs the shim"),
-        Some(first) => {
-            println!(
-                "PATH:     git runs {}, not the shim; put {} first on PATH",
-                first.display(),
-                directory.display()
-            );
-            active = false;
+    let this = std::env::current_exe().ok();
+    let state = shim_state(&shim);
+    let first = first_git(&path);
+
+    let own_first = first.as_ref().is_some_and(|first| same_file(first, &shim));
+    let reached = match (&first, &this) {
+        (Some(first), Some(this)) => {
+            same_file(first, this) || (own_first && matches!(state, ShimState::Current))
         }
-        None => {
-            println!(
-                "PATH:     no git on PATH; put {} first on PATH",
-                directory.display()
-            );
-            active = false;
-        }
+        _ => false,
+    };
+
+    match &state {
+        ShimState::Missing if reached => println!("shim:     none in {}", directory.display()),
+        ShimState::Missing => println!("shim:     not installed (run `git sprout shim install`)"),
+        ShimState::Current => println!("shim:     {}", shim.display()),
+        ShimState::Other(detail) => println!(
+            "shim:     {} runs {detail}, not this git-sprout \
+             (run `git sprout shim install` again)",
+            shim.display()
+        ),
     }
 
-    match std::env::current_exe() {
-        Ok(this) => match find_real_git(&path, &this, Some(directory)) {
+    match &first {
+        Some(_) if reached && own_first => println!("PATH:     git runs the shim"),
+        Some(first) if reached => {
+            println!("PATH:     git runs the shim at {}", first.display())
+        }
+        Some(first) => println!(
+            "PATH:     git runs {}, not the shim; put {} first on PATH",
+            first.display(),
+            directory.display()
+        ),
+        None => println!(
+            "PATH:     no git on PATH; put {} first on PATH",
+            directory.display()
+        ),
+    }
+
+    let mut active = reached;
+    match this {
+        Some(this) => match find_real_git(&path, &this, Some(directory)) {
             Some(real) => println!("real git: {}", real.display()),
             None => {
                 println!("real git: none found on PATH");
                 active = false;
             }
         },
-        Err(_) => active = false,
+        None => active = false,
     }
 
     if active {

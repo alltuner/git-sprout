@@ -24,7 +24,7 @@ git sprout shim uninstall
 git sprout shim status
 ```
 
-`shim` installs, removes and checks the `git` shim. Under the name `git`, the program sends `git [<global options>] worktree add` to git-sprout and runs every other command with the real git. [Tools that run git themselves](/docs/guides/make-it-automatic/#tools-that-run-git-themselves) describes the shim.
+`shim` installs, removes and checks the `git` shim. Under the name `git`, the program sends `git [<global options>] worktree add` to git-sprout and runs every other command with the real git. [Tools that run git themselves](/docs/guides/make-it-automatic/#tools-that-run-git-themselves) describes the shim. `shim install` is for installs that do not ship a shim (cargo, release archives, mise). The Homebrew formula ships one in `$(brew --prefix)/opt/git-sprout/libexec/shim`: put that directory first on `PATH`. `shim status` accepts either, and `shim install` installs nothing when a git-sprout link is already first on `PATH`.
 
 ```sh
 git sprout --version
