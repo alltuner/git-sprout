@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.10](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.9...git-sprout-v0.1.10) (2026-12-30)
+
+
+### Features
+
+* a git shim on PATH that sends worktree add to git-sprout ([#85](https://github.com/alltuner/git-sprout/issues/85)) ([d38ac05](https://github.com/alltuner/git-sprout/commit/d38ac05f8552dd9eea76953694d0fd87d0582329))
+* ship the git shim in the Homebrew formula, opt-in by PATH ([#87](https://github.com/alltuner/git-sprout/issues/87)) ([25312c6](https://github.com/alltuner/git-sprout/commit/25312c6a5c63b61be7c308cd5139afce4ea8f4b9))
+
+
+### Bug Fixes
+
+* never reset the source checkout when GIT_DIR names it ([#88](https://github.com/alltuner/git-sprout/issues/88)) ([282fb81](https://github.com/alltuner/git-sprout/commit/282fb816745342c7d6aed20ba73e4e8b03f0f140))
+
 ## [0.1.9](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.8...git-sprout-v0.1.9) (2026-12-29)
 
 
