@@ -172,6 +172,23 @@ fn find_real_git(path: &OsStr, this: &Path, shim_dir: Option<&Path>) -> Option<P
         .map(|candidate| std::path::absolute(&candidate).unwrap_or(candidate))
 }
 
+/// PATH as the user set it. When git runs a subcommand it puts its own exec path first
+/// on PATH and exports it as `GIT_EXEC_PATH`. That directory holds a `git` of its own,
+/// which says nothing about the `git` the user's shell would run.
+fn path_without_exec_path() -> OsString {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let Some(exec_path) = std::env::var_os("GIT_EXEC_PATH").filter(|value| !value.is_empty())
+    else {
+        return path;
+    };
+    let mut entries = std::env::split_paths(&path).peekable();
+    while entries
+        .next_if(|entry| entry.as_os_str() == exec_path)
+        .is_some()
+    {}
+    std::env::join_paths(entries).unwrap_or(path)
+}
+
 /// The first executable `git` in `path`, whatever it is.
 fn first_git(path: &OsStr) -> Option<PathBuf> {
     std::env::split_paths(path)
@@ -310,7 +327,7 @@ fn install(directory: &Path) -> Result<(), String> {
 /// such as the link a package manager provides.
 fn shim_on_path_outside(directory: &Path) -> Option<PathBuf> {
     let this = std::env::current_exe().ok()?;
-    let first = first_git(&std::env::var_os("PATH").unwrap_or_default())?;
+    let first = first_git(&path_without_exec_path())?;
     let inside = first
         .parent()
         .is_some_and(|parent| same_file(parent, directory));
@@ -398,7 +415,7 @@ fn uninstall(directory: &Path) -> Result<(), String> {
 /// the one a package manager provides. Exits 0 only when `git` on PATH reaches it.
 fn status(directory: &Path) -> ExitCode {
     let shim = directory.join(GIT_FILE);
-    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path = path_without_exec_path();
     let this = std::env::current_exe().ok();
     let state = shim_state(&shim);
     let first = first_git(&path);
