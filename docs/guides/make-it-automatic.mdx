@@ -75,7 +75,7 @@ The maintainers ran the bash, zsh, fish and nushell functions against a real git
 
 A shell function only affects your interactive shell. Editors, worktree managers, CI jobs and coding agents start `git` themselves, so they never see it. For them, install the `git` shim: a `git` on `PATH` that is git-sprout under another name.
 
-The shim sends `git worktree add` to git-sprout, also after git's global options such as `-C <dir>` and `-c <name>=<value>`. It runs every other command with the real git, with the same arguments, input, environment and exit status. On Linux and macOS it replaces itself with the real git, so a command that is not `worktree add` costs one more program start, 1 to 3 ms in our measurement on macOS.
+The shim sends `git worktree add` to git-sprout, also after git's global options such as `-C <dir>` and `-c <name>=<value>`. It runs every other command with the real git, with the same arguments, input, environment and exit status. On Linux and macOS it replaces itself with the real git, so a command that is not `worktree add` costs only one more program start.
 
 ### Install it
 
