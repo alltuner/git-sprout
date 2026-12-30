@@ -19,6 +19,14 @@ git worktree-fast add [<options>] <path> [<commit-ish>]
 Any other subcommand goes to `git worktree` unchanged. `git sprout list` runs `git worktree list`.
 
 ```sh
+git sprout shim install
+git sprout shim uninstall
+git sprout shim status
+```
+
+`shim` installs, removes and checks the `git` shim. Under the name `git`, the program sends `git [<global options>] worktree add` to git-sprout and runs every other command with the real git. [Tools that run git themselves](/docs/guides/make-it-automatic/#tools-that-run-git-themselves) describes the shim.
+
+```sh
 git sprout --version
 ```
 
@@ -31,7 +39,7 @@ The version flag (`--version` or `-V`) prints `git-sprout` and the version numbe
 | Any option of `git worktree add` | Passed to git. The tool accelerates the options it recognizes and hands the rest to git. |
 | `--no-cow` | Do not clone. Run plain `git worktree add`. |
 
-git's global options before the subcommand (`-C`, `-c`, `--git-dir`, `--work-tree`, `--namespace` and the standalone ones such as `--no-pager`) are kept in place. A global option it does not know sends the whole command to git.
+git's global options before the subcommand (`-C`, `-c`, `--config-env`, `--git-dir`, `--work-tree`, `--namespace`, `--exec-path=<path>` and the standalone ones such as `--no-pager`) are kept in place. A global option it does not know sends the whole command to git.
 
 ## Environment variables
 
@@ -40,6 +48,8 @@ git's global options before the subcommand (`-C`, `-c`, `--git-dir`, `--work-tre
 | `SPROUT_DISABLE=1` | Do not clone. Run plain `git worktree add`. |
 | `SPROUT_STATS=1` | Print what the run did, as one JSON line on stderr, prefixed with `sprout-stats: `. |
 | `SPROUT_STATS_FILE` | With `SPROUT_STATS=1`, append the JSON line to this file instead. |
+| `SPROUT_REAL_GIT` | The git that git-sprout runs. The shim sets it to the real git it found on `PATH`, so that the commands it starts do not search again. A value that is not an absolute path to an executable file is ignored. |
+| `SPROUT_SHIM_DEPTH` | Set by the shim: how many shims started one another. At 16 the shim stops with an error, because a wrapper `git` on `PATH` after the shim leads back to it. |
 
 [Check that it cloned](/docs/guides/check-that-it-cloned/) describes the fields of the statistics line.
 

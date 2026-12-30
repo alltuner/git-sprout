@@ -7,7 +7,7 @@ use std::process::{Command, ExitCode};
 /// Replaces this process with `git <args>` where the platform allows it, so stdout,
 /// stderr, the exit code and signal disposition are git's own.
 pub fn exec_git(args: &[OsString]) -> ExitCode {
-    let mut command = Command::new("git");
+    let mut command = Command::new(crate::git::program());
     command.args(args);
 
     #[cfg(unix)]
@@ -19,21 +19,52 @@ pub fn exec_git(args: &[OsString]) -> ExitCode {
     }
 
     #[cfg(not(unix))]
-    status_of(&mut command)
+    wait_for(&mut command)
 }
 
-/// Runs `git <args>` to completion and returns its exit code.
-pub fn run_git(args: &[OsString]) -> ExitCode {
-    status_of(Command::new("git").args(args))
-}
-
-#[allow(dead_code)]
-fn status_of(command: &mut Command) -> ExitCode {
+/// Runs git as a child and exits with its full exit code, which on Windows can be
+/// larger than the byte [`ExitCode`] holds.
+///
+/// Ctrl-C reaches every process attached to the console, git included. This process
+/// ignores it while it waits, so git decides how to stop and its exit code is the one
+/// the caller sees.
+#[cfg(not(unix))]
+fn wait_for(command: &mut Command) -> ExitCode {
+    console::ignore_interrupts();
     match command.status() {
-        Ok(status) => ExitCode::from(u8::try_from(status.code().unwrap_or(1)).unwrap_or(1)),
+        Ok(status) => std::process::exit(status.code().unwrap_or(1)),
         Err(error) => {
             eprintln!("git-sprout: could not run git: {error}");
             ExitCode::from(1)
         }
     }
+}
+
+#[cfg(windows)]
+mod console {
+    type Handler = unsafe extern "system" fn(u32) -> i32;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetConsoleCtrlHandler(handler: Option<Handler>, add: i32) -> i32;
+    }
+
+    /// Reports every console event as handled, so it does not end this process.
+    unsafe extern "system" fn handled(_event: u32) -> i32 {
+        1
+    }
+
+    /// A handler routine, unlike `SetConsoleCtrlHandler(NULL, TRUE)`, is not inherited:
+    /// git still receives Ctrl-C.
+    pub fn ignore_interrupts() {
+        // SAFETY: `handled` matches the HandlerRoutine signature and touches no state.
+        unsafe {
+            SetConsoleCtrlHandler(Some(handled), 1);
+        }
+    }
+}
+
+#[cfg(all(not(unix), not(windows)))]
+mod console {
+    pub fn ignore_interrupts() {}
 }

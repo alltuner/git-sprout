@@ -4,7 +4,18 @@
 use std::ffi::{OsStr, OsString};
 
 /// Git's global options that take a separate value argument.
-const GLOBAL_WITH_VALUE: &[&str] = &["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
+const GLOBAL_WITH_VALUE: &[&str] = &[
+    "-C",
+    "-c",
+    "--config-env",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+];
+
+/// Git's global options that take a value only in the joined `--name=value` form.
+/// A bare `--exec-path` is a query: git prints the path and exits.
+const GLOBAL_JOINED_ONLY: &[&str] = &["--exec-path"];
 
 /// Git's global options that stand alone.
 const GLOBAL_STANDALONE: &[&str] = &[
@@ -104,9 +115,12 @@ pub enum Invocation {
     Version,
 }
 
-fn delegate(args: &[OsString], reason: &'static str) -> Invocation {
-    let mut git_args = vec![OsString::from("worktree")];
-    git_args.extend(args.iter().cloned());
+/// Git's own spelling of the request: the global options go before `worktree`, where
+/// git accepts them, and the rest after it.
+fn delegate(globals: &[OsString], rest: &[OsString], reason: &'static str) -> Invocation {
+    let mut git_args = globals.to_vec();
+    git_args.push(OsString::from("worktree"));
+    git_args.extend(rest.iter().cloned());
     Invocation::Delegate { git_args, reason }
 }
 
@@ -135,8 +149,9 @@ fn take_globals(args: &[OsString]) -> Option<(Vec<OsString>, &[OsString])> {
             globals.push(first.clone());
             globals.push(value.clone());
             rest = &rest[2..];
-        } else if split_assignment(token).is_some_and(|(name, _)| GLOBAL_WITH_VALUE.contains(&name))
-        {
+        } else if split_assignment(token).is_some_and(|(name, _)| {
+            GLOBAL_WITH_VALUE.contains(&name) || GLOBAL_JOINED_ONLY.contains(&name)
+        }) {
             globals.push(first.clone());
             rest = &rest[1..];
         } else {
@@ -153,17 +168,44 @@ pub fn parse(args: &[OsString]) -> Invocation {
     }
 
     let Some((globals, rest)) = take_globals(args) else {
-        return delegate(args, "unrecognised git global option");
+        return delegate(&[], args, "unrecognised git global option");
     };
 
     match rest.first().and_then(|arg| arg.to_str()) {
         Some("add") => {}
-        _ => return delegate(args, "not a `worktree add` invocation"),
+        _ => return delegate(&globals, rest, "not a `worktree add` invocation"),
     }
 
-    match parse_add(globals, &rest[1..]) {
+    match parse_add(globals.clone(), &rest[1..]) {
         Ok(add) => Invocation::Add(Box::new(add)),
-        Err(reason) => delegate(args, reason),
+        Err(reason) => delegate(&globals, rest, reason),
+    }
+}
+
+/// What a command line given to `git` itself asks for, when this tool runs as `git`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GitCommand {
+    /// `worktree add` after git's global options, parsed well enough to consider
+    /// accelerating.
+    Add(Box<AddCommand>),
+    /// `worktree add` with arguments the parser does not understand.
+    UnparsedAdd(&'static str),
+    /// Any other git command.
+    Other,
+}
+
+/// Parses the full argument tail of a `git` invocation. Only the exact subcommand
+/// `worktree add`, after options git itself takes, is anything but [`GitCommand::Other`].
+pub fn parse_git(args: &[OsString]) -> GitCommand {
+    let Some((globals, rest)) = take_globals(args) else {
+        return GitCommand::Other;
+    };
+    if rest.len() < 2 || rest[0] != "worktree" || rest[1] != "add" {
+        return GitCommand::Other;
+    }
+    match parse_add(globals, &rest[2..]) {
+        Ok(add) => GitCommand::Add(Box::new(add)),
+        Err(reason) => GitCommand::UnparsedAdd(reason),
     }
 }
 
@@ -504,5 +546,152 @@ mod tests {
     #[test]
     fn reports_its_version() {
         assert_eq!(parse(&argv(&["--version"])), Invocation::Version);
+    }
+
+    #[test]
+    fn a_delegation_keeps_git_global_options_ahead_of_worktree() {
+        match parse(&argv(&["-C", "/repo", "add", "--tomorrows-flag", "../wt"])) {
+            Invocation::Delegate { git_args, .. } => assert_eq!(
+                strings(&git_args),
+                [
+                    "-C",
+                    "/repo",
+                    "worktree",
+                    "add",
+                    "--tomorrows-flag",
+                    "../wt"
+                ]
+            ),
+            other => panic!("expected a delegation, got {other:?}"),
+        }
+    }
+
+    fn git_add_of(tokens: &[&str]) -> AddCommand {
+        match parse_git(&argv(tokens)) {
+            GitCommand::Add(add) => *add,
+            other => panic!("expected a worktree add, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn git_takes_worktree_add_after_its_global_options() {
+        let add = git_add_of(&[
+            "-C",
+            "/repo",
+            "--config-env",
+            "core.askPass=ASKPASS",
+            "--config-env=user.name=NAME",
+            "--exec-path=/opt/git/libexec",
+            "--git-dir=/repo/.git",
+            "--work-tree=/repo",
+            "--namespace=ns",
+            "--no-optional-locks",
+            "worktree",
+            "add",
+            "../wt",
+        ]);
+        assert_eq!(
+            strings(&add.globals),
+            [
+                "-C",
+                "/repo",
+                "--config-env",
+                "core.askPass=ASKPASS",
+                "--config-env=user.name=NAME",
+                "--exec-path=/opt/git/libexec",
+                "--git-dir=/repo/.git",
+                "--work-tree=/repo",
+                "--namespace=ns",
+                "--no-optional-locks",
+            ]
+        );
+        assert_eq!(add.path, OsString::from("../wt"));
+    }
+
+    #[test]
+    fn git_keeps_a_config_value_with_shell_syntax_exactly() {
+        let value = "alias.f=!f() { echo \"$1\"; }; f";
+        let add = git_add_of(&[
+            "-c",
+            "core.askPass=",
+            "-c",
+            value,
+            "worktree",
+            "add",
+            "--no-track",
+            "-B",
+            "worktree-name",
+            "/repo/.claude/worktrees/name",
+            "0123abcd^{commit}",
+        ]);
+        assert_eq!(strings(&add.globals), ["-c", "core.askPass=", "-c", value]);
+        assert_eq!(
+            strings(&add.git_args()),
+            [
+                "-c",
+                "core.askPass=",
+                "-c",
+                value,
+                "worktree",
+                "add",
+                "--no-track",
+                "-B",
+                "worktree-name",
+                "/repo/.claude/worktrees/name",
+                "0123abcd^{commit}",
+            ]
+        );
+        assert_eq!(add.commit_ish, Some(OsString::from("0123abcd^{commit}")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn git_keeps_a_non_utf8_config_value() {
+        use std::os::unix::ffi::OsStringExt;
+        let value = OsString::from_vec(b"x.y=\xff\xfe".to_vec());
+        let args = vec![
+            OsString::from("-c"),
+            value.clone(),
+            OsString::from("worktree"),
+            OsString::from("add"),
+            OsString::from("../wt"),
+        ];
+        match parse_git(&args) {
+            GitCommand::Add(add) => assert_eq!(add.globals[1], value),
+            other => panic!("expected a worktree add, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn git_passes_every_other_command_on() {
+        for tokens in [
+            &["rev-parse", "HEAD"][..],
+            &["worktree", "list"],
+            &["worktree"],
+            &["-c", "x=y", "worktree", "remove", "../wt"],
+            &["--version"],
+            &["-V"],
+            &["--exec-path"],
+            &["--exec-path", "worktree", "add", "../wt"],
+            &["--attr-source", "HEAD", "worktree", "add", "../wt"],
+            &["-c"],
+            &["-C", "/repo"],
+            &["worktree-add", "../wt"],
+            &["add", "../wt"],
+        ] {
+            assert_eq!(parse_git(&argv(tokens)), GitCommand::Other, "{tokens:?}");
+        }
+    }
+
+    #[test]
+    fn git_reports_a_worktree_add_it_cannot_parse() {
+        assert_eq!(
+            parse_git(&argv(&["worktree", "add", "--tomorrows-flag", "../wt"])),
+            GitCommand::UnparsedAdd("unrecognised `git worktree add` option")
+        );
+        assert_eq!(
+            parse_git(&argv(&["worktree", "add"])),
+            GitCommand::UnparsedAdd("no worktree path given")
+        );
     }
 }

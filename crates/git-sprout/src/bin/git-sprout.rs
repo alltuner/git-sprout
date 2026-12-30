@@ -4,5 +4,5 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    git_sprout::run(std::env::args_os().skip(1).collect())
+    git_sprout::main(std::env::args_os().collect())
 }

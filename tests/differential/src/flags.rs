@@ -92,6 +92,18 @@ pub const ALL: &[FlagCase] = &[
     case!("new-branch", "wt", ["../wt", "-b", "feature"]),
     case!("new-branch-first", "wt", ["-b", "ordered", "../wt"]),
     case!("reset-branch", "wt", ["../wt", "-B", "existing"]),
+    // The subcommand Claude Code runs for a worktree of its own.
+    case!(
+        "agent",
+        "wt",
+        [
+            "--no-track",
+            "-B",
+            "worktree-agent",
+            "../wt",
+            "HEAD^{commit}"
+        ]
+    ),
     case!("detach", "wt", ["--detach", "../wt"]),
     case!("detach-parent", "wt", ["--detach", "../wt", "HEAD~1"]),
     case!(
@@ -169,6 +181,7 @@ pub const ALL: &[FlagCase] = &[
 pub const CORE: &[&str] = &[
     "default",
     "new-branch",
+    "agent",
     "detach",
     "no-checkout",
     "commit-ish-tag",

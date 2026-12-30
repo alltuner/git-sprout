@@ -3,7 +3,6 @@
 
 use differential::case::{Outcome, Runner};
 use differential::flags;
-use differential::run::Tool;
 
 /// Fixtures whose whole point is that cloning fires.
 ///
@@ -61,10 +60,15 @@ fn the_fast_path_is_taken_where_the_fixture_exists_to_prove_it() {
     }
 
     let flags = flags::by_name("new-branch").expect("flag case");
+    // The argv shape a coding agent sends must be accelerated too, not just correct.
+    let agent = flags::by_name("agent").expect("flag case");
     let mut measured = 0usize;
     let mut silent: Vec<&str> = Vec::new();
     let mut failures: Vec<String> = Vec::new();
-    for fixture in ACCELERATED {
+    for (fixture, flags) in ACCELERATED
+        .iter()
+        .flat_map(|fixture| [(fixture, flags), (fixture, agent)])
+    {
         let template = runner.template(fixture).expect("fixture builder");
         if let Some(reason) = &template.skipped {
             println!("skipped fixture {fixture}: {reason}");
@@ -167,7 +171,7 @@ fn the_run_reports_which_path_it_took() {
     let runner = Runner::new("acceleration-mode").expect("scratch workspace");
     println!("candidate: {}", runner.tool().describe());
     println!("scratch root: {}", runner.workspace().root().display());
-    if let Tool::Sprout(bin) = runner.tool() {
+    if let Some(bin) = runner.tool().binary() {
         assert!(
             bin.is_file(),
             "SPROUT_BIN does not point at a file: {}",

@@ -42,7 +42,8 @@ jobs:
 
   # The suite compares real `git worktree add` against real `git worktree add`, which
   # is what proves it produces no false positives, and against the built binary,
-  # which is what proves the tool is a drop-in replacement.
+  # which is what proves the tool is a drop-in replacement. The shim mode runs the
+  # built binary as `git`, first on PATH, with an agent's long list of `-c` options.
   # macOS is left out on pull requests: hosted macOS runners are scarce (5 concurrent
   # per org) and this job takes minutes there. It runs on pushes to main.
   matrix:
@@ -51,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["macos-latest", "ubuntu-latest", "windows-latest"]') }}
-        mode: [self-test, tool]
+        mode: [self-test, tool, shim]
     needs: pick
     if: ${{ !cancelled() }}
     # There are two macOS VMs for all projects, so the long jobs of this workflow take
@@ -68,17 +69,20 @@ jobs:
           workspaces: ". -> target\ntests/differential -> tests/differential/target"
 
       - name: Build the tool
-        if: matrix.mode == 'tool'
+        if: matrix.mode != 'self-test'
         run: cargo build --release -p git-sprout
 
       - name: Point the harness at the tool
-        if: matrix.mode == 'tool'
+        if: matrix.mode != 'self-test'
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "Windows" ]; then
             echo "SPROUT_BIN=$PWD/target/release/git-sprout.exe" >> "$GITHUB_ENV"
           else
             echo "SPROUT_BIN=$PWD/target/release/git-sprout" >> "$GITHUB_ENV"
+          fi
+          if [ "${{ matrix.mode }}" = shim ]; then
+            echo "SPROUT_VIA_SHIM=1" >> "$GITHUB_ENV"
           fi
 
       - name: Differential suite
@@ -89,7 +93,7 @@ jobs:
           SPROUT_FLAG_MATRIX: ${{ runner.os == 'Windows' && 'core' || 'full' }}
           # Never let the statistics assertions arm themselves in CI: a suite that
           # never arms is indistinguishable from one that passes.
-          SPROUT_REQUIRE_STATS: ${{ matrix.mode == 'tool' && '1' || '' }}
+          SPROUT_REQUIRE_STATS: ${{ matrix.mode != 'self-test' && '1' || '' }}
         run: cargo test --release --manifest-path $MANIFEST -- --nocapture
         shell: bash
 
