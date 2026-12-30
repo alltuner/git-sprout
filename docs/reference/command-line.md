@@ -41,6 +41,8 @@ The version flag (`--version` or `-V`) prints `git-sprout` and the version numbe
 
 git's global options before the subcommand (`-C`, `-c`, `--config-env`, `--git-dir`, `--work-tree`, `--namespace`, `--exec-path=<path>` and the standalone ones such as `--no-pager`) are kept in place. A global option it does not know sends the whole command to git.
 
+`--git-dir`, `--work-tree` and git's own variables such as `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` choose the repository the new worktree is added to, as they do for `git worktree add`. The commands git-sprout then runs in one worktree, the new one or the checkout it clones from, ignore them and use that worktree's own `.git`.
+
 ## Environment variables
 
 | Variable | Effect |
