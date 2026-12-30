@@ -605,3 +605,80 @@ fn install_leaves_a_shim_that_is_already_first_on_path_alone() {
     assert!(stdout.contains("already runs git-sprout"), "{stdout}");
     assert!(!sandbox.0.join("data").exists());
 }
+
+/// A directory with the shim as `git` and the binary as `git-sprout`, the way a package
+/// manager links them, so that `git sprout` finds the subcommand.
+#[cfg(unix)]
+fn shim_and_subcommand_dir(sandbox: &Sandbox) -> PathBuf {
+    let directory = sandbox.shim_dir();
+    std::os::unix::fs::symlink(
+        env!("CARGO_BIN_EXE_git-sprout"),
+        directory.join("git-sprout"),
+    )
+    .unwrap();
+    directory
+}
+
+/// `git sprout shim <action>` through the shim and a real git, which puts its own exec
+/// path first on the subcommand's PATH.
+#[cfg(unix)]
+fn shim_command_through_git(sandbox: &Sandbox, action: &str, directory: &Path) -> Output {
+    isolated(&shim_in(directory), &sandbox.0, &with_shim_first(directory))
+        .env("XDG_DATA_HOME", sandbox.0.join("data"))
+        .args(["sprout", "shim", action])
+        .output()
+        .unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn status_through_git_ignores_the_exec_path_git_puts_first_on_path() {
+    let sandbox = Sandbox::new("status-via-git");
+    let directory = shim_and_subcommand_dir(&sandbox);
+    let output = shim_command_through_git(&sandbox, "status", &directory);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}{}", stderr(&output));
+    assert!(
+        stdout.contains(&format!(
+            "git runs the shim at {}",
+            shim_in(&directory).display()
+        )),
+        "{stdout}"
+    );
+    let exec_path = plain_git(&sandbox.0, &["--exec-path"]);
+    assert!(!stdout.contains(&exec_path), "{stdout}");
+}
+
+#[cfg(unix)]
+#[test]
+fn status_run_directly_ignores_the_exec_path_in_git_exec_path() {
+    let sandbox = Sandbox::new("status-exec-path");
+    let directory = shim_and_subcommand_dir(&sandbox);
+    let exec_path = plain_git(&sandbox.0, &["--exec-path"]);
+    let path = std::env::join_paths(
+        std::iter::once(PathBuf::from(&exec_path))
+            .chain(std::env::split_paths(&with_shim_first(&directory))),
+    )
+    .unwrap();
+    let output = isolated(&directory.join("git-sprout"), &sandbox.0, &path)
+        .env("GIT_EXEC_PATH", &exec_path)
+        .env("XDG_DATA_HOME", sandbox.0.join("data"))
+        .args(["shim", "status"])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}{}", stderr(&output));
+    assert!(stdout.contains("git runs the shim at"), "{stdout}");
+}
+
+#[cfg(unix)]
+#[test]
+fn install_through_git_leaves_a_shim_that_is_first_on_path_alone() {
+    let sandbox = Sandbox::new("install-via-git");
+    let directory = shim_and_subcommand_dir(&sandbox);
+    let output = shim_command_through_git(&sandbox, "install", &directory);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}{}", stderr(&output));
+    assert!(stdout.contains("already runs git-sprout"), "{stdout}");
+    assert!(!sandbox.0.join("data").exists());
+}
