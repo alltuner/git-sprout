@@ -36,6 +36,7 @@ const STRIPPED: &[&str] = &[
     "GIT_ASKPASS",
     "SSH_ASKPASS",
     "GIT_LFS_SKIP_SMUDGE",
+    "SPROUT_REAL_GIT",
 ];
 
 /// The scratch tree a whole test process works in.

@@ -22,14 +22,18 @@ pub enum Tool {
     Git,
     /// `git-sprout add`, from the binary at this path.
     Sprout(PathBuf),
+    /// `git worktree add` through the git shim: a `git` that is the binary at this
+    /// path, first on PATH.
+    Shim(PathBuf),
 }
 
 impl Tool {
     /// The candidate side. With `SPROUT_BIN` unset the harness compares real git
     /// against real git, which is how it stays exercisable and honest with no tool
-    /// present. This mode is permanent, not a shim.
+    /// present. `SPROUT_VIA_SHIM=1` runs the binary as the git shim instead.
     pub fn candidate() -> Tool {
         match std::env::var_os("SPROUT_BIN") {
+            Some(path) if via_shim() => Tool::Shim(PathBuf::from(path)),
             Some(path) => Tool::Sprout(PathBuf::from(path)),
             None => Tool::Git,
         }
@@ -39,11 +43,111 @@ impl Tool {
         matches!(self, Tool::Git)
     }
 
+    /// The binary under test, when there is one.
+    pub fn binary(&self) -> Option<&Path> {
+        match self {
+            Tool::Git => None,
+            Tool::Sprout(bin) | Tool::Shim(bin) => Some(bin),
+        }
+    }
+
     pub fn describe(&self) -> String {
         match self {
             Tool::Git => "git worktree add (self-test)".to_string(),
             Tool::Sprout(p) => format!("{} add", p.display()),
+            Tool::Shim(p) => format!("git worktree add through a shim of {}", p.display()),
         }
+    }
+}
+
+fn via_shim() -> bool {
+    std::env::var_os("SPROUT_VIA_SHIM").is_some_and(|value| value == "1")
+}
+
+/// Global options in the shape a coding agent puts before its `worktree add`: about
+/// 45 `-c` pairs, one of them a value with spaces, semicolons and `$1`. Claude Code
+/// sends one like it. Both sides get them when the candidate runs through the shim,
+/// so the comparison stays like for like.
+const AGENT_CONFIG: &[&str] = &[
+    "core.askPass=",
+    "protocol.ext.allow=never",
+    "submodule.recurse=false",
+    "checkout.workers=12",
+    "core.fsmonitor=false",
+    "core.sshCommand=ssh",
+    "credential.helper=",
+    "gc.auto=0",
+    "maintenance.auto=false",
+    "fetch.recurseSubmodules=false",
+    "diff.external=",
+    "color.ui=never",
+    "core.pager=cat",
+    "pager.branch=false",
+    "log.showSignature=false",
+    "commit.gpgSign=false",
+    "tag.gpgSign=false",
+    "push.gpgSign=false",
+    "core.editor=true",
+    "sequence.editor=true",
+    "merge.autoStash=false",
+    "rebase.autoStash=false",
+    "pull.rebase=false",
+    "advice.detachedHead=false",
+    "advice.statusHints=false",
+    "advice.pushNonFastForward=false",
+    "advice.resolveConflict=false",
+    "advice.implicitIdentity=false",
+    "advice.waitingForEditor=false",
+    "advice.addEmptyPathspec=false",
+    "advice.addIgnoredFile=false",
+    "advice.checkoutAmbiguousRemoteBranchName=false",
+    "advice.commitBeforeMerge=false",
+    "advice.forceDeleteBranch=false",
+    "advice.ignoredHook=false",
+    "advice.mergeConflict=false",
+    "advice.nestedTag=false",
+    "advice.rmHints=false",
+    "advice.skippedCherryPicks=false",
+    "advice.worktreeAddOrphan=false",
+    "core.longpaths=true",
+    "protocol.file.allow=user",
+    "http.followRedirects=initial",
+    "user.useConfigOnly=false",
+    "alias.agent-echo=!f() { echo \"$1\"; }; f",
+];
+
+fn agent_globals() -> Vec<&'static str> {
+    if !via_shim() {
+        return Vec::new();
+    }
+    AGENT_CONFIG.iter().flat_map(|pair| ["-c", pair]).collect()
+}
+
+/// The directory holding the shim, created once per workspace: a symlink named `git`
+/// to the binary, or a copy on Windows, where a symlink needs privileges.
+fn shim_dir(workspace: &Workspace, bin: &Path) -> std::io::Result<PathBuf> {
+    let directory = workspace.root().join("shim");
+    let name = if cfg!(windows) { "git.exe" } else { "git" };
+    let shim = directory.join(name);
+    if shim.exists() {
+        return Ok(directory);
+    }
+    std::fs::create_dir_all(&directory)?;
+    // Several cases can race to create it; the loser finds it in place.
+    let placed = {
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(bin, &shim)
+        }
+        #[cfg(not(unix))]
+        {
+            let staging = directory.join(format!("{name}.{}", std::process::id()));
+            std::fs::copy(bin, &staging).and_then(|_| std::fs::rename(&staging, &shim))
+        }
+    };
+    match placed {
+        Err(error) if !shim.exists() => Err(error),
+        _ => Ok(directory),
     }
 }
 
@@ -142,10 +246,11 @@ pub fn worktree_add(
     let _ = std::fs::remove_file(&side.hook_log);
     let _ = std::fs::remove_file(&side.stats_file);
 
+    let mut path_prefix = None;
     let mut cmd = match tool {
         Tool::Git => {
             let mut c = Command::new("git");
-            c.arg("worktree").arg("add");
+            c.args(agent_globals()).arg("worktree").arg("add");
             c
         }
         Tool::Sprout(bin) => {
@@ -153,10 +258,24 @@ pub fn worktree_add(
             c.arg("add");
             c
         }
+        Tool::Shim(bin) => {
+            let directory = shim_dir(workspace, bin)?;
+            let mut c = Command::new(directory.join(if cfg!(windows) { "git.exe" } else { "git" }));
+            c.args(agent_globals()).arg("worktree").arg("add");
+            path_prefix = Some(directory);
+            c
+        }
     };
     cmd.args(args);
     cmd.current_dir(&side.repo);
     workspace.apply(&mut cmd);
+    if let Some(directory) = path_prefix {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let joined =
+            std::env::join_paths(std::iter::once(directory).chain(std::env::split_paths(&path)))
+                .map_err(std::io::Error::other)?;
+        cmd.env("PATH", joined);
+    }
     cmd.env("SPROUT_STATS", "1");
     cmd.env("SPROUT_STATS_FILE", &side.stats_file);
     cmd.stdin(Stdio::null());

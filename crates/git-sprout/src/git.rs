@@ -6,6 +6,14 @@ use std::io;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
+use std::sync::OnceLock;
+
+/// The git every child process runs, resolved once per process. When git-sprout runs
+/// as the git shim, this is the real git the shim found, never the shim.
+pub fn program() -> &'static OsStr {
+    static PROGRAM: OnceLock<OsString> = OnceLock::new();
+    PROGRAM.get_or_init(crate::shim::real_git_for_tool)
+}
 
 /// Invokes git with a fixed set of global options in front of every subcommand.
 #[derive(Debug, Clone)]
@@ -21,7 +29,7 @@ impl Git {
     /// The caller's globals come first so that a `-C` of ours, which is always absolute,
     /// still decides where git runs: repeated `-C` options are applied in order.
     fn command(&self, directory: Option<&Path>) -> Command {
-        let mut command = Command::new("git");
+        let mut command = Command::new(program());
         command.args(&self.globals);
         if let Some(directory) = directory {
             command.arg("-C").arg(directory);

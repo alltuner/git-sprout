@@ -17,7 +17,7 @@ git-sprout takes the arguments of `git worktree add`, so you can swap the comman
 git sprout add --no-track ../task-42 -b task-42 origin/main
 ```
 
-If you write the script that creates the worktree, call `git sprout add` there. If a tool starts `git` itself, you cannot change what it runs yet. See [Make it automatic](/docs/guides/make-it-automatic/).
+If you write the script that creates the worktree, call `git sprout add` there. If a tool starts `git` itself, install the `git` shim. See [Tools that run git themselves](/docs/guides/make-it-automatic/#tools-that-run-git-themselves).
 
 ## Tell your agent
 
