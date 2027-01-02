@@ -50,19 +50,9 @@ pub fn entry_can_stand_in(target: &Blob, entry: &gix_index::Entry) -> bool {
 
 /// Judges the source file on disk against the index entry that describes it.
 ///
-/// # Why this is index-based and not a hash of the clone
-///
-/// A checked-out file holds the blob *after* `.gitattributes` processing — CRLF
-/// conversion, `ident`, `working-tree-encoding`, clean/smudge filters. Hashing the
-/// source file and comparing it to the target blob oid would therefore reject every
-/// converted path, which on a repo with `core.autocrlf=true` is every text file.
-///
-/// Git's own answer to "is this file an unmodified checkout of this oid?" is the index
-/// stat cache, and it is the answer git acts on for every `status` and every `checkout`.
-/// So if the source's entry is stat-clean and its oid is the blob we want, then the
-/// source's bytes are what a checkout at the destination would write — conversions
-/// included — provided the attributes governing the path are the same on both sides.
-/// That last condition is checked separately, per subtree, by `poisoned_prefixes`.
+/// The stat cache identifies candidates before cloning. Checkout conversions are
+/// excluded separately. Even a stat-clean source can change between this check and
+/// the clone, so the caller also verifies the destination bytes before indexing them.
 ///
 /// # How far the stat cache is trusted
 ///

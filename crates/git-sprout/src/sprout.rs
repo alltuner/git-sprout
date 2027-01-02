@@ -3,9 +3,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use filetime::FileTime;
 use gix_hash::ObjectId;
@@ -584,8 +586,8 @@ fn line_endings(git: &Git, source: &Path) -> io::Result<LineEndings> {
 /// unchanged blob's file alone when it switches commits, so those bytes survive the
 /// switch, and the index entry refreshed under the old rule still matches them.
 ///
-/// Comparing sizes catches every conversion that changes length; one that kept the length
-/// would get through, and finding it would mean hashing every file. A symlink's size on
+/// Comparing sizes avoids cloning a file already known to be wrong. The final blob
+/// check catches later edits and changes of equal length. A symlink's size on
 /// disk is the length of its target, which is its blob, and the same holds for the
 /// placeholder file a checkout writes when `core.symlinks` is off.
 fn drop_resized_paths(git: &Git, source: &Path, paths: &mut Vec<Planned>) {
@@ -716,21 +718,78 @@ fn materialise(
         }
     }
 
-    let records = plan
-        .materialised
-        .iter()
-        .filter_map(|planned| {
-            let target = destination.join(as_path(&planned.path));
-            conform_to_checkout(&target, planned, umask).map(|stat| Record {
-                path: planned.path.clone(),
-                mode: planned.mode,
-                oid: planned.oid,
-                stat,
-            })
+    let verify = |planned: &Planned| {
+        let target = destination.join(as_path(&planned.path));
+        // A source edit can race the earlier checks. Only pair the clone's stat
+        // with its oid after checking the snapshot. Git replaces omitted paths.
+        if cloned_blob_id(&target, planned)? != planned.oid {
+            return None;
+        }
+        conform_to_checkout(&target, planned, umask).map(|stat| Record {
+            path: planned.path.clone(),
+            mode: planned.mode,
+            oid: planned.oid,
+            stat,
         })
-        .collect();
+    };
 
+    let paths = &plan.materialised;
+    // A failed clone may indicate two paths alias the same file. Preserve the
+    // sequential order in that case and avoid starting threads for small plans.
+    let workers = if demotion.is_some() || paths.len() < 64 {
+        1
+    } else {
+        thread::available_parallelism().map_or(1, |n| n.get().min(8))
+    };
+    if workers == 1 {
+        return (paths.iter().filter_map(verify).collect(), demotion);
+    }
+
+    // Claim paths individually so large files do not hold up an entire batch.
+    // The scratch index writer sorts the records once all workers have joined.
+    let next = AtomicUsize::new(0);
+    let work = || {
+        std::iter::from_fn(|| paths.get(next.fetch_add(1, Ordering::Relaxed)))
+            .filter_map(verify)
+            .collect::<Vec<_>>()
+    };
+    let records = thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for _ in 1..workers {
+            // If resources are tight the caller can drain the queue on its own.
+            let Ok(handle) = thread::Builder::new().spawn_scoped(scope, work) else {
+                break;
+            };
+            handles.push(handle);
+        }
+        let mut records = work();
+        for handle in handles {
+            records.extend(handle.join().expect("clone verification worker panicked"));
+        }
+        records
+    });
     (records, demotion)
+}
+
+/// Only paths without checkout conversions reach this point. Hash the snapshot,
+/// including a symlink's target text, without applying any clean filters.
+fn cloned_blob_id(path: &Path, planned: &Planned) -> Option<ObjectId> {
+    let metadata = std::fs::symlink_metadata(path).ok()?;
+    let mut digest = gix_hash::io::Write::new(io::sink(), planned.oid.kind());
+    write!(digest, "blob {}\0", planned.size).ok()?;
+    if planned.mode == SYMLINK_MODE && metadata.is_symlink() {
+        let target = std::fs::read_link(path).ok()?;
+        digest
+            .write_all(target.as_os_str().as_encoded_bytes())
+            .ok()?;
+    } else if metadata.is_file() && metadata.len() == planned.size {
+        // This includes regular files representing links with core.symlinks=false.
+        let mut file = std::fs::File::open(path).ok()?;
+        io::copy(&mut file, &mut digest).ok()?;
+    } else {
+        return None;
+    }
+    digest.hash.try_finalize().ok()
 }
 
 /// Materialises one path. A symlink in the source is recreated as a symlink; there are no
