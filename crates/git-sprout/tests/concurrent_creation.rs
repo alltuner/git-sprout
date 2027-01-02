@@ -1,5 +1,5 @@
-// ABOUTME: Proves a worktree registered by someone else mid-creation cannot take the
-// ABOUTME: place of the destination this invocation asked for.
+// ABOUTME: Exercises concurrent worktree registrations and source edits during an add.
+// ABOUTME: A git wrapper selects the interleaving without relying on timing.
 
 #![cfg(unix)]
 
@@ -125,4 +125,100 @@ exec "$SPROUT_TEST_REAL_GIT" "$@"
         fs::read_to_string(companion.join("marker")).unwrap(),
         "companion contents\n"
     );
+}
+
+/// Change both paths after the stat checks, keeping their lengths. The source
+/// stays edited, but the new worktree must hold the commit even when git status
+/// would trust the clone's stat data and skip reading either path.
+#[test]
+#[allow(deprecated)] // The standard library equivalents need newer Rust than our MSRV.
+fn a_late_source_edit_is_not_copied_to_the_new_worktree() {
+    for format in ["sha1", "sha256"] {
+        let sandbox = Sandbox(
+            std::env::temp_dir().join(format!("sprout-late-edit-{}-{format}", std::process::id())),
+        );
+        let source = sandbox.0.join("source");
+        fs::create_dir_all(source.join("sub")).unwrap();
+        git(
+            &source,
+            &["init", "-q", &format!("--object-format={format}")],
+        );
+        let file = source.join("sub/file");
+        let link = source.join("link");
+        fs::write(&file, "original").unwrap();
+        std::os::unix::fs::symlink("original", &link).unwrap();
+        fs::write(source.join("sub/unchanged"), "keep").unwrap();
+        let old = filetime::FileTime::from_system_time(
+            SystemTime::now() - std::time::Duration::from_secs(10),
+        );
+        filetime::set_file_mtime(&file, old).unwrap();
+        filetime::set_symlink_file_times(&link, old, old).unwrap();
+        git(&source, &["add", "."]);
+        git(
+            &source,
+            &["-c", "commit.gpgsign=false", "commit", "-qm", "base"],
+        );
+
+        let real_git = PathBuf::from(git(&source, &["--exec-path"])).join("git");
+        let wrapper = sandbox.0.join("git");
+        fs::write(
+            &wrapper,
+            r#"#!/bin/sh
+set -e
+if [ "$1" = -C ] && [ "$3" = cat-file ]; then
+  printf modified > sub/file
+  rm link
+  ln -s modified link
+fi
+exec "$SPROUT_TEST_REAL_GIT" "$@"
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+        let path = std::env::join_paths(
+            std::iter::once(sandbox.0.clone())
+                .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+        )
+        .unwrap();
+        let target = sandbox.0.join("target");
+        let stats = sandbox.0.join("stats");
+        let output = Command::new(env!("CARGO_BIN_EXE_git-sprout"))
+            .current_dir(&source)
+            .args(["add", "--detach"])
+            .arg(&target)
+            .arg("HEAD")
+            .env_clear()
+            .env("HOME", &sandbox.0)
+            .env("PATH", path)
+            .env("SPROUT_TEST_REAL_GIT", real_git)
+            .env("SPROUT_STATS", "1")
+            .env("SPROUT_STATS_FILE", &stats)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(fs::read(&file).unwrap(), b"modified");
+        assert_eq!(fs::read_link(&link).unwrap(), Path::new("modified"));
+        assert_eq!(fs::read(target.join("sub/file")).unwrap(), b"original");
+        assert_eq!(
+            fs::read_link(target.join("link")).unwrap(),
+            Path::new("original")
+        );
+        assert_eq!(git(&target, &["status", "--short"]), "");
+
+        if git_sprout::clone::for_this_platform()
+            .clone_file(&file, &sandbox.0.join("probe"))
+            .is_ok()
+        {
+            let report: serde_json::Value =
+                serde_json::from_slice(&fs::read(stats).unwrap()).unwrap();
+            assert_eq!(report["cloned"], 1, "{report}");
+            assert_eq!(report["cloned_directories"], 0);
+        }
+    }
 }
