@@ -41,8 +41,8 @@ fn git(cwd: &Path, args: &[&str]) -> String {
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
 
-/// `* text=auto eol=lf` would let these paths be cloned, and `git check-attr` prints
-/// `filter=unset` as `unset`, the same as `-filter`. Git reads the string as the name of
+/// With no other converting attribute these paths would be cloned, and `git check-attr`
+/// prints `filter=unset` as `unset`, the same as `-filter`. Git reads the string as the name of
 /// the configured driver, whose clean and smudge change case and keep the length, so the
 /// lowercase working copy is stat-clean and the blob's size while a checkout writes
 /// uppercase. Neither the stat cache nor the size check can see that.
@@ -73,7 +73,7 @@ fn a_filter_driver_named_like_a_state_is_left_to_git() {
         );
         fs::write(
             source.join(".gitattributes"),
-            format!("*.txt text=auto eol=lf filter={driver}\n"),
+            format!("*.txt filter={driver}\n"),
         )
         .unwrap();
         fs::write(source.join("hello.txt"), "hello\n").unwrap();
