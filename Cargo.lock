@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "git-sprout"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "filetime",
  "gix-error",
