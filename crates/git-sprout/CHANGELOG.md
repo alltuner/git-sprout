@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.12](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.11...git-sprout-v0.1.12) (2027-01-02)
+
+
+### Bug Fixes
+
+* leave paths to git when a filter driver is named unset or unspecified ([#93](https://github.com/alltuner/git-sprout/issues/93)) ([0b92320](https://github.com/alltuner/git-sprout/commit/0b923207717da9cf1fd932d0223eab7bca5ad7fd))
+* read a literal text=unset the way git does ([#37](https://github.com/alltuner/git-sprout/issues/37)) ([07fbbb0](https://github.com/alltuner/git-sprout/commit/07fbbb018f7db27302944a091e5861255f299d9b))
+
 ## [0.1.11](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.10...git-sprout-v0.1.11) (2026-12-30)
 
 
