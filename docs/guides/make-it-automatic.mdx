@@ -1,0 +1,131 @@
+---
+title: Make it automatic
+description: Send every `git worktree add` through git-sprout, with a shell function for your shell and a `git` shim for tools.
+sidebar:
+  order: 1
+---
+
+Git has no setting that redirects `git worktree add`. Git ignores an alias that shadows a built-in command, and built-in commands never go through `GIT_EXEC_PATH` or `PATH`. A shell function is the way to do it.
+
+Each function below rewrites `git worktree add` to `git sprout add` and passes every other git command through unchanged. The function matches only when `worktree add` are the first two words. `git -C dir worktree add` goes to git untouched.
+
+<Tabs syncKey="shell">
+<TabItem label="bash / zsh">
+
+```sh title="~/.bashrc or ~/.zshrc"
+git() {
+  if [ "${1:-}" = worktree ] && [ "${2:-}" = add ]; then
+    shift 2
+    command git sprout add "$@"
+  else
+    command git "$@"
+  fi
+}
+```
+
+</TabItem>
+<TabItem label="fish">
+
+```fish title="~/.config/fish/config.fish"
+function git
+    if test (count $argv) -ge 2; and test "$argv[1]" = worktree; and test "$argv[2]" = add
+        command git sprout add $argv[3..]
+    else
+        command git $argv
+    end
+end
+```
+
+</TabItem>
+<TabItem label="PowerShell">
+
+```powershell title="$PROFILE"
+function git {
+    $real = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+    if ($args.Count -ge 2 -and $args[0] -eq 'worktree' -and $args[1] -eq 'add') {
+        $rest = @($args | Select-Object -Skip 2)
+        & $real sprout add @rest
+    } else {
+        & $real @args
+    }
+}
+```
+
+</TabItem>
+<TabItem label="nushell">
+
+```nu title="$nu.config-path"
+def --wrapped git [...args] {
+    if ($args | length) >= 2 and $args.0 == "worktree" and $args.1 == "add" {
+        ^git sprout add ...($args | skip 2)
+    } else {
+        ^git ...$args
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+:::caution[The PowerShell function is untested]
+The maintainers ran the bash, zsh, fish and nushell functions against a real git. They reviewed the PowerShell function line by line but have not run it. If it misbehaves, [open an issue](https://github.com/alltuner/git-sprout/issues).
+:::
+
+## Tools that run git themselves
+
+A shell function only affects your interactive shell. Editors, worktree managers, CI jobs and coding agents start `git` themselves, so they never see it. For them, install the `git` shim: a `git` on `PATH` that is git-sprout under another name.
+
+The shim sends `git worktree add` to git-sprout, also after git's global options such as `-C <dir>` and `-c <name>=<value>`. It runs every other command with the real git, with the same arguments, input, environment and exit status. On Linux and macOS it replaces itself with the real git, so a command that is not `worktree add` costs only one more program start.
+
+### Install it with Homebrew
+
+The Homebrew formula ships the shim as a link named `git` in its own directory. It does not put the link in Homebrew's `bin`, so installing git-sprout does not change which git you run. To turn the shim on, put that directory first on `PATH` in your shell's startup file:
+
+```sh
+export PATH="$(brew --prefix)/opt/git-sprout/libexec/shim:$PATH"
+```
+
+The path goes through Homebrew's `opt` link, so it still works after an upgrade. You do not run `git sprout shim install` for this. If you run it anyway while this directory is first on `PATH`, it says so and installs nothing.
+
+### Install it with another method
+
+For cargo, a release archive, mise or any other install method, run:
+
+```sh
+git sprout shim install
+```
+
+The command places the shim in its own directory and prints the line that puts that directory first on `PATH`. Add the line to your shell's startup file, then open a new shell.
+
+| System | Shim | Directory |
+|---|---|---|
+| Linux, macOS | a symbolic link named `git` to `git-sprout` | `$XDG_DATA_HOME/git-sprout/shim`, or `~/.local/share/git-sprout/shim` |
+| Windows | a copy of `git-sprout.exe` named `git.exe` | `%LOCALAPPDATA%\git-sprout\shim` |
+
+On Windows, a symbolic link needs administrator rights, so the shim is a copy. It does not change when you upgrade git-sprout. Run `git sprout shim install` again after each upgrade. The command fails while a program runs git through the shim, so close those programs first.
+
+If a file named `git` that git-sprout did not place is already in the shim directory, `install` and `uninstall` leave it alone and stop with an error.
+
+### Check it
+
+```sh
+git sprout shim status
+```
+
+The command reports where the shim is, whether `git` on `PATH` runs it, and which real git it runs. A shim counts when it is the one `shim install` placed or any other link to this git-sprout, such as the Homebrew one. The report names the path it found. The command exits with status 0 only when the first `git` on `PATH` reaches git-sprout. To see that a tool's `worktree add` cloned, set `SPROUT_STATS=1` and `SPROUT_STATS_FILE` in the tool's environment. See [Check that it cloned](/docs/guides/check-that-it-cloned/).
+
+### Remove it
+
+```sh
+git sprout shim uninstall
+```
+
+`uninstall` removes only the shim that `shim install` placed. For the Homebrew shim, remove its directory from `PATH`. Then remove the `PATH` line from your shell's startup file. `SPROUT_DISABLE=1` turns the shim off without removing it: `git worktree add` then goes to plain git.
+
+### Limits
+
+- A tool sees the shim only if it finds `git` on `PATH`. A tool that runs git by an absolute path, such as `/usr/bin/git`, does not see it.
+- A tool sees the shim only if it starts with your `PATH`. A desktop app that starts from the dock or the start menu may not read your shell's startup file.
+- Only `worktree add` is accelerated. A `git worktree add` with an option that git-sprout does not know goes to plain git.
+
+If the shim does not fit, change the command that the tool runs, or call `git sprout add` from your own script. See [Coding agents and CI](/docs/guides/coding-agents-and-ci/).

@@ -1,13 +1,13 @@
 [package]
 name = "git-sprout"
-version = "0.1.5"
+version = "0.1.11"
 edition = "2021"
 rust-version = "1.85"
 description = "A drop-in git worktree add that materialises the tree with filesystem copy-on-write clones"
 license = "MIT"
 repository = "https://github.com/alltuner/git-sprout"
-homepage = "https://sprout.alltuner.com"
-documentation = "https://docs.rs/git-sprout"
+homepage = "https://sprout.alltuner.com/"
+documentation = "https://sprout.alltuner.com/docs/"
 readme = "README.md"
 keywords = ["git", "worktree", "copy-on-write", "reflink", "apfs"]
 categories = ["command-line-utilities", "development-tools"]

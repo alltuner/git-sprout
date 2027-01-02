@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.1.11](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.10...git-sprout-v0.1.11) (2026-12-30)
+
+
+### Bug Fixes
+
+* shim status and install ignore the exec path git puts first on PATH ([#90](https://github.com/alltuner/git-sprout/issues/90)) ([c356eb5](https://github.com/alltuner/git-sprout/commit/c356eb5ed26620c93cc1b51e80a21b10ea913c09))
+
+## [0.1.10](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.9...git-sprout-v0.1.10) (2026-12-30)
+
+
+### Features
+
+* a git shim on PATH that sends worktree add to git-sprout ([#85](https://github.com/alltuner/git-sprout/issues/85)) ([d38ac05](https://github.com/alltuner/git-sprout/commit/d38ac05f8552dd9eea76953694d0fd87d0582329))
+* ship the git shim in the Homebrew formula, opt-in by PATH ([#87](https://github.com/alltuner/git-sprout/issues/87)) ([25312c6](https://github.com/alltuner/git-sprout/commit/25312c6a5c63b61be7c308cd5139afce4ea8f4b9))
+
+
+### Bug Fixes
+
+* never reset the source checkout when GIT_DIR names it ([#88](https://github.com/alltuner/git-sprout/issues/88)) ([282fb81](https://github.com/alltuner/git-sprout/commit/282fb816745342c7d6aed20ba73e4e8b03f0f140))
+
+## [0.1.9](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.8...git-sprout-v0.1.9) (2026-12-29)
+
+
+### Bug Fixes
+
+* apply the checkout umask to emulated symlinks ([#73](https://github.com/alltuner/git-sprout/issues/73)) ([8bb8feb](https://github.com/alltuner/git-sprout/commit/8bb8feb56bc0d05e5a13954ce8193254ace8ee92))
+* read checkout attributes from the target during concurrent edits ([#74](https://github.com/alltuner/git-sprout/issues/74)) ([6da62cf](https://github.com/alltuner/git-sprout/commit/6da62cf58bad28e63814323bceabf5abf1a5dd65))
+
+## [0.1.8](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.7...git-sprout-v0.1.8) (2026-12-24)
+
+
+### Miscellaneous Chores
+
+* release 0.1.8 ([#64](https://github.com/alltuner/git-sprout/issues/64)) ([08bc2e8](https://github.com/alltuner/git-sprout/commit/08bc2e8f7cfd1cdc18ad59bab3eb9004ca5f2e81))
+
+## [0.1.7](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.6...git-sprout-v0.1.7) (2026-12-14)
+
+
+### Documentation Updates
+
+* rebuild the site on the All Tuner docs kit ([#48](https://github.com/alltuner/git-sprout/issues/48)) ([31abf1d](https://github.com/alltuner/git-sprout/commit/31abf1dfcaba9b9755977615346422c049174313))
+
+## [0.1.6](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.5...git-sprout-v0.1.6) (2026-12-14)
+
+
+### Bug Fixes
+
+* check the source's attributes files against the blobs a checkout reads ([#38](https://github.com/alltuner/git-sprout/issues/38)) ([91b4027](https://github.com/alltuner/git-sprout/commit/91b4027c92408dd30ae7a48b3925b568ba9b2db2))
+* compare the attribute sources each worktree reads ([#36](https://github.com/alltuner/git-sprout/issues/36)) ([e839d0a](https://github.com/alltuner/git-sprout/commit/e839d0a39d144dbeb10fbbf73b60bd03f138a943))
+* read feature.manyFiles and core.splitIndex the way git does ([#41](https://github.com/alltuner/git-sprout/issues/41)) ([45eeab9](https://github.com/alltuner/git-sprout/commit/45eeab912707d708ba237c21d0546fce83123bd6))
+
+
+### Documentation Updates
+
+* use the carved tool logo from brand.alltuner.com ([#45](https://github.com/alltuner/git-sprout/issues/45)) ([e8c366f](https://github.com/alltuner/git-sprout/commit/e8c366fb82467172dce3ea1a57d12f3f64194728))
+
 ## [0.1.5](https://github.com/alltuner/git-sprout/compare/git-sprout-v0.1.4...git-sprout-v0.1.5) (2026-11-24)
 
 

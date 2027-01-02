@@ -1,0 +1,32 @@
+---
+title: How it works
+description: Where a new worktree gets its files, and which steps git still does itself.
+sidebar:
+  order: 2
+---
+
+A worktree made by `git worktree add` holds a second full copy of your files. git-sprout fills the new worktree from a checkout you already have, and the filesystem shares the disk blocks between the two. Git still decides what the new worktree contains. git-sprout only decides how the bytes get there.
+
+<Steps>
+
+1. Git creates the worktree, with no files yet. git-sprout runs `git worktree add --no-checkout` with your arguments.
+
+2. git-sprout picks the source: a checkout of the same repository, on the same volume, whose commit differs from the new commit in the fewest paths. It scores at most five candidates.
+
+3. For each file in the new tree, git-sprout asks whether git already considers the source's copy unmodified, and whether that copy holds exactly the content the new worktree needs. If so, the filesystem clones the file. On macOS, a directory whose files all qualify is cloned in one call. Anything git is not certain about stays out of the plan.
+
+4. Git writes everything that is still missing and then the real index (`git reset --hard`). The `post-checkout` hook runs, as it does for `git worktree add`.
+
+</Steps>
+
+A clone and its source share disk blocks until one of them changes. Editing either file leaves the other untouched. Only the blocks you change start to cost disk space.
+
+## What it promises
+
+The new worktree is the one `git worktree add` would have written: the same files, modes, index, hooks and output. [Compatibility](/docs/reference/compatibility/) lists what is checked and the two differences you can see.
+
+## What it does not do
+
+It does not make worktree creation faster. On a repository of 250 MB, the time is about the same, and git-sprout can be a little slower. The saving is disk. [Numbers](/docs/reference/numbers/) has the measurements.
+
+It does not copy untracked or ignored files. Git does not either.

@@ -3,15 +3,26 @@
 
 use differential::case::{Outcome, Runner};
 use differential::flags;
-use differential::run::Tool;
 
 /// Fixtures whose whole point is that cloning fires.
+///
+/// `attrs-untracked` leaves to git the directory an ignored `.gitattributes` marks in the
+/// source alone, and still clones the one a tracked `-text` marks on both sides.
+/// `attrs-assumed` and `attrs-filtered` do the same for a tracked one whose working copy
+/// holds other rules than its blob, changed under `--assume-unchanged` in the first and
+/// kept clean by a filter in the second.
 ///
 /// `attrs-text-values` runs under `core.autocrlf=true`. Its paths marked `-text`,
 /// `-crlf` or `text=foo -crlf` are binary to git, so a checkout writes them as stored
 /// and they are cloned, while its paths marked `text=unset` or `crlf=unset`, which
 /// `git check-attr` prints the same way, or `text=foo crlf` are converted and left to git.
-const ACCELERATED: &[&str] = &["text-heavy", "attrs-text-values"];
+const ACCELERATED: &[&str] = &[
+    "text-heavy",
+    "attrs-untracked",
+    "attrs-assumed",
+    "attrs-filtered",
+    "attrs-text-values",
+];
 
 /// Fixtures where cloning is expected to fire on nothing at all.
 ///
@@ -27,6 +38,8 @@ const ACCELERATED: &[&str] = &["text-heavy", "attrs-text-values"];
 ///
 /// The `autocrlf-*` fixtures spell `core.autocrlf=true` the other ways git accepts it
 /// (`yes`, `on`, `1`, `TRUE`, a key with no value), so they must clone nothing either.
+/// So must `attrs-relative-file`, whose relative `core.attributesFile` names a file only
+/// the source holds, leaving the source's attributes no guide to the checkout's.
 ///
 /// So this asserts the decision holds. If a future change starts cloning converted
 /// paths, that is a correctness regression and this test is what catches it — do not
@@ -38,6 +51,7 @@ const NOT_ACCELERATED: &[&str] = &[
     "autocrlf-one",
     "autocrlf-upper",
     "autocrlf-valueless",
+    "attrs-relative-file",
 ];
 
 #[test]
@@ -52,10 +66,15 @@ fn the_fast_path_is_taken_where_the_fixture_exists_to_prove_it() {
     }
 
     let flags = flags::by_name("new-branch").expect("flag case");
+    // The argv shape a coding agent sends must be accelerated too, not just correct.
+    let agent = flags::by_name("agent").expect("flag case");
     let mut measured = 0usize;
     let mut silent: Vec<&str> = Vec::new();
     let mut failures: Vec<String> = Vec::new();
-    for fixture in ACCELERATED {
+    for (fixture, flags) in ACCELERATED
+        .iter()
+        .flat_map(|fixture| [(fixture, flags), (fixture, agent)])
+    {
         let template = runner.template(fixture).expect("fixture builder");
         if let Some(reason) = &template.skipped {
             println!("skipped fixture {fixture}: {reason}");
@@ -158,7 +177,7 @@ fn the_run_reports_which_path_it_took() {
     let runner = Runner::new("acceleration-mode").expect("scratch workspace");
     println!("candidate: {}", runner.tool().describe());
     println!("scratch root: {}", runner.workspace().root().display());
-    if let Tool::Sprout(bin) = runner.tool() {
+    if let Some(bin) = runner.tool().binary() {
         assert!(
             bin.is_file(),
             "SPROUT_BIN does not point at a file: {}",

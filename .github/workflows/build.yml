@@ -1,0 +1,102 @@
+# ABOUTME: Builds the macOS release archives on the org's Mac VMs, with read-only access and no secrets.
+# ABOUTME: release.yml takes them only from this workflow's push run for the release commit; a manual run is a test.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    # Only release commits change the manifest, so only they build.
+    paths: [.release-please-manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No concurrency group: a later push must not cancel the build a release waits for.
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      mac: ${{ steps.pick.outputs.mac }}
+    steps:
+      - id: pick
+        env:
+          HEARTBEAT: ${{ vars.MAC_BUILDER_HEARTBEAT }}
+        # macos-15 when the VMs are down: macos-latest often gets no runner for 15 minutes.
+        run: |
+          mac=macos-15
+          if [[ "$HEARTBEAT" =~ ^[0-9]{10}$ ]] && (( $(date +%s) - HEARTBEAT < 180 )); then
+            mac=alltuner-mac-vm
+          fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+
+  # No cache of any kind: release files come from a clean build.
+  macos:
+    needs: pick
+    runs-on: ${{ needs.pick.outputs.mac }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # Strips the binaries, as release.yml's `strip: true` does for the other targets.
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+    steps:
+      # Names the VM image that built the archives; GitHub's Macs have no such file.
+      - name: Show the VM image
+        run: cat /usr/local/alltuner/image 2>/dev/null || echo "GitHub-hosted runner, no VM image"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      # Rust's defaults for these targets, set here so the oldest supported macOS does not depend on the machine.
+      - name: Build aarch64-apple-darwin
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: cargo build --release --locked --package git-sprout --target aarch64-apple-darwin
+
+      - name: Build x86_64-apple-darwin
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "10.12"
+        run: cargo build --release --locked --package git-sprout --target x86_64-apple-darwin
+
+      # Both binaries print the package name and version.
+      - name: Check binaries
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/git-sprout/Cargo.toml | head -1)
+          check() {
+            local target=$1 arch=$2 min=$3 name bin out
+            for name in git-sprout git-worktree-fast; do
+              bin="target/$target/release/$name"
+              grep -q "Mach-O 64-bit executable $arch" <<<"$(file "$bin")" || { file "$bin"; echo "::error::$bin is not $arch"; exit 1; }
+              grep -q -E "(minos|version) ${min//./\\.}$" <<<"$(otool -l "$bin")" || { echo "::error::$bin does not target macOS $min"; exit 1; }
+              out=$(arch "-$arch" "$bin" --version)
+              [ "$out" = "git-sprout $version" ] || { echo "::error::$bin printed '$out', expected 'git-sprout $version'"; exit 1; }
+              echo "$target $name: $out, macOS $min"
+            done
+          }
+          check aarch64-apple-darwin arm64 11.0
+          check x86_64-apple-darwin x86_64 10.12
+
+      # Each archive holds exactly the two binaries: release.yml publishes the archives as they are.
+      - name: Create archives
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            archive="git-sprout-$target.tar.gz"
+            tar -czvf "$archive" -C "target/$target/release" git-sprout git-worktree-fast
+            [[ "$(tar -tzf "$archive")" == $'git-sprout\ngit-worktree-fast' ]] || { tar -tzf "$archive"; echo "::error::$archive must hold only git-sprout and git-worktree-fast"; exit 1; }
+          done
+
+      # 90 days, so a manual republish of a tag can still take the Mac archives from its release build.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-archives
+          path: git-sprout-*-apple-darwin.tar.gz
+          if-no-files-found: error
+          retention-days: 90

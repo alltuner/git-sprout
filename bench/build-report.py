@@ -18,7 +18,6 @@ SCENARIO_ORDER: list[str] = [
     "kernel",
     "same-commit",
     "cross-commit",
-    "no-match",
     "btrfs",
     "ext4",
 ]
