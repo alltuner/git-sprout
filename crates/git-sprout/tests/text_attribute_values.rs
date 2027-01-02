@@ -229,24 +229,28 @@ fn text_set_to_the_word_unset_does_not_cancel_an_eol() {
     made.assert_same("data.dat");
 }
 
-/// A git that cannot be asked keeps the reading there was before it could be: `unset`
-/// is `-text`, so a path that really is binary is cloned as it always was.
+/// A git that cannot be asked cannot tell `-text` from the string `text=unset`, so every
+/// path check-attr prints `unset` for is left to git. Reading the word as `-text` would
+/// clone the LF copy of `text.txt` where a checkout writes CRLF.
 #[test]
-fn a_git_without_ls_files_format_still_clones_binary_paths() {
-    let made = worktrees("old-git", "*.dat -text\n", true, true);
+fn a_git_without_ls_files_format_leaves_unset_paths_to_git() {
+    let made = worktrees("old-git", "*.txt text=unset\n*.dat -text\n", true, true);
     assert!(
         made.sandbox.0.join("old-git/refused").exists(),
         "the scenario needs the tool to have asked for --format and been refused"
     );
+    assert_eq!(
+        fs::read(made.control.join("text.txt")).unwrap(),
+        b"one\r\ntwo\r\n",
+        "the scenario needs git to convert the path"
+    );
     made.assert_same("text.txt");
     made.assert_same("data.dat");
-    if !made.filesystem_cannot_clone() {
-        assert!(
-            made.stats["cloned"].as_u64().unwrap() > 0,
-            "the -text path should still have been cloned: {}",
-            made.stats
-        );
-    }
+    assert_eq!(
+        made.stats["cloned"], 0,
+        "no path whose text check-attr prints as unset may be cloned: {}",
+        made.stats
+    );
 }
 
 /// `* text=false` is a common way to write "leave line endings alone". Git does not know
@@ -307,7 +311,8 @@ fn a_text_value_git_does_not_know_falls_back_to_crlf() {
 /// Where git cannot be asked, check-attr's `unset` for `crlf` is either `-crlf` or the
 /// string `crlf=unset`, which git does not know. Behind a `text` git does not know either,
 /// git reads the string, so `text=foo crlf=unset eol=crlf` is `text eol=crlf` and
-/// `text=foo crlf=unset` is left to `core.autocrlf`: a checkout writes CRLF for both.
+/// `text=foo crlf=unset` is left to `core.autocrlf`: a checkout writes CRLF for both, and
+/// the tool leaves both paths to git.
 #[test]
 fn an_unknown_text_beside_an_unresolved_crlf_unset_is_left_to_git() {
     let made = worktrees(

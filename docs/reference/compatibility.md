@@ -45,3 +45,5 @@ The suite checks itself in two ways. It runs git against git and expects no diff
 In the last cases git writes the whole worktree. It also writes any single path that it cannot trust the source for.
 
 Git writes the tracked `.gitattributes` files. When deciding which paths need conversion, git-sprout asks git to read the rules from the target commit. A later edit to the source worktree or its index cannot replace those rules.
+
+`git check-attr` prints `unset` both for `-text` and for the string `text=unset`, and git reads only the first as binary. When a path's `text` or `crlf` reads `unset`, git-sprout asks `git ls-files --format` for git's own reading. That option needs git 2.38 or newer. With an older git, git writes every such path, binary files marked `-text` included.

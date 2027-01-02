@@ -576,15 +576,9 @@ fn drop_converted_paths(
 /// reports git's own decision in `%(eolattr)`, so it is asked once, and only when some
 /// path has the word.
 ///
-/// `ls-files` lists only index entries and reads attributes from the working tree before
-/// the index, so it runs in the new worktree, still empty, against a private index that
-/// holds the target's attribute blobs and the paths in question. It then reads the rules
-/// a checkout reads, as the `check-attr --cached` call before it does.
-///
-/// `--format` arrived in git 2.38. Where the call fails, on an older git or for any other
-/// reason, check-attr's answer stands and `unset` is read as `-text`, as it was before
-/// this existed: a literal `text=unset` is then still misread, and paths that really are
-/// binary are still cloned.
+/// `--format` arrived in git 2.38. Where git cannot be asked, on an older git or for any
+/// other reason, or leaves a path out of its answer, that path is removed from `reported`
+/// and so left to git.
 fn settle_unset_text(
     git: &Git,
     destination: &Path,
@@ -593,46 +587,76 @@ fn settle_unset_text(
     attribute_records: &[Record],
     reported: &mut HashMap<Vec<u8>, HashMap<String, attributes::Value>>,
 ) {
-    let mut records = attribute_records.to_vec();
-    for (path, values) in reported.iter() {
+    let ambiguous: Vec<&Vec<u8>> = reported
+        .iter()
+        .filter(|(_, values)| attributes::unset_is_ambiguous(values))
+        .map(|(path, _)| path)
+        .collect();
+    if ambiguous.is_empty() {
+        return;
+    }
+    let resolved = resolve_text(
+        git,
+        destination,
+        destination_index,
+        target,
+        attribute_records,
+        &ambiguous,
+    )
+    .unwrap_or_default();
+    reported.retain(|path, values| {
         if !attributes::unset_is_ambiguous(values) {
-            continue;
+            return true;
         }
-        let Some(blob) = target.blobs.get(path) else {
-            continue;
+        let Some(resolved) = resolved.get(path) else {
+            return false;
         };
+        attributes::settle_unset(values, *resolved);
+        true
+    });
+}
+
+/// Git's own reading of `text`, `crlf` and `eol` for `paths`, from `ls-files --format`.
+///
+/// `ls-files` lists only index entries and reads attributes from the working tree before
+/// the index, so it runs in the new worktree, still empty, against a private index that
+/// holds the target's attribute blobs and `paths`. It then reads the rules a checkout
+/// reads, as the `check-attr --cached` call before it does.
+fn resolve_text(
+    git: &Git,
+    destination: &Path,
+    destination_index: &Path,
+    target: &tree::Listing,
+    attribute_records: &[Record],
+    paths: &[&Vec<u8>],
+) -> Option<HashMap<Vec<u8>, attributes::Resolved>> {
+    let mut records = attribute_records.to_vec();
+    for path in paths {
+        let blob = target.blobs.get(*path)?;
         records.push(Record {
-            path: path.clone(),
+            path: (*path).clone(),
             mode: blob.mode,
             oid: blob.oid,
             stat: Stat::default(),
         });
     }
-    if records.len() == attribute_records.len() {
-        return;
-    }
     let index = destination_index.with_extension(format!("sprout-eolattr-{}", std::process::id()));
-    if scratch_index::write(&index, records[0].oid.kind(), &records).is_err() {
-        let _ = std::fs::remove_file(index);
-        return;
-    }
-    let listed = git.capture_with_input_and_index(
-        Some(destination),
-        ["ls-files", "-z", attributes::EOLATTR_FORMAT],
-        &[],
-        Some(&index),
-    );
+    let written = scratch_index::write(&index, records.first()?.oid.kind(), &records);
+    let listed = written.ok().and_then(|()| {
+        git.capture_with_input_and_index(
+            Some(destination),
+            ["ls-files", "-z", attributes::EOLATTR_FORMAT],
+            &[],
+            Some(&index),
+        )
+        .ok()
+    });
     let _ = std::fs::remove_file(index);
-    let Ok(listed) = listed else {
-        return;
-    };
-    for (path, resolved) in attributes::parse_eolattr(&listed) {
-        if let Some(values) = reported.get_mut(path) {
-            if attributes::unset_is_ambiguous(values) {
-                attributes::settle_unset(values, resolved);
-            }
-        }
-    }
+    Some(
+        attributes::parse_eolattr(&listed?)
+            .map(|(path, resolved)| (path.to_vec(), resolved))
+            .collect(),
+    )
 }
 
 /// The line-ending options as git reads them. `core.autocrlf` is a boolean or `input`,

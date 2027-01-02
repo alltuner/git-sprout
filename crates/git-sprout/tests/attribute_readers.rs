@@ -234,3 +234,85 @@ exec "$REAL_GIT" "$@"
         git_sprout::attributes::Value::Named("crlf".into())
     );
 }
+
+/// The same edit, made just before git settles a `text=unset` that check-attr printed as
+/// `unset`. Git reads the string as no setting, so under `core.autocrlf=true` a checkout
+/// of the target writes CRLF. The source now says `-text`, which would have the LF copy
+/// cloned if that question were asked of the source.
+#[test]
+fn a_concurrent_attribute_edit_cannot_settle_an_unset_text() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let sandbox =
+        Sandbox(std::env::temp_dir().join(format!("sprout-unset-edit-{}", std::process::id())));
+    let source = sandbox.0.join("source");
+    fs::create_dir_all(&source).unwrap();
+    git(&source, &["init", "-q"]);
+    git(&source, &["config", "core.autocrlf", "false"]);
+    git(&source, &["config", "commit.gpgsign", "false"]);
+    fs::write(source.join(".gitattributes"), "marker text=unset\n").unwrap();
+    fs::write(source.join("marker"), "one\n").unwrap();
+    git(&source, &["add", "."]);
+    git(&source, &["commit", "-qm", "base"]);
+    git(&source, &["config", "core.autocrlf", "true"]);
+    assert_eq!(
+        git(&source, &["status", "--porcelain"]),
+        "",
+        "the scenario needs git to report the source clean"
+    );
+
+    let real_git = PathBuf::from(git(&source, &["--exec-path"])).join("git");
+    let wrapper = sandbox.0.join("git");
+    fs::write(
+        &wrapper,
+        r#"#!/bin/sh
+set -e
+if [ "$1" = -C ] && [ "$3" = ls-files ]; then
+  printf 'marker -text\n' > "$SOURCE/.gitattributes"
+  (unset GIT_INDEX_FILE; "$REAL_GIT" -C "$SOURCE" add .gitattributes)
+  "$REAL_GIT" "$@" > "$OBSERVED"
+  cat "$OBSERVED"
+  exit 0
+fi
+exec "$REAL_GIT" "$@"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(sandbox.0.clone())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+    let destination = sandbox.0.join("target");
+    let observed = sandbox.0.join("observed");
+    let output = Command::new(env!("CARGO_BIN_EXE_git-sprout"))
+        .current_dir(&source)
+        .args(["add", "--detach"])
+        .arg(&destination)
+        .arg("HEAD")
+        .env_clear()
+        .env("HOME", &sandbox.0)
+        .env("PATH", path)
+        .env("REAL_GIT", real_git)
+        .env("SOURCE", &source)
+        .env("OBSERVED", &observed)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(git(&source, &["show", ":.gitattributes"]), "marker -text");
+    assert_eq!(fs::read(destination.join("marker")).unwrap(), b"one\r\n");
+
+    // A failed clone on ext4 would otherwise hide an incorrect decision.
+    let listed = fs::read(observed).unwrap();
+    let marker = git_sprout::attributes::parse_eolattr(&listed)
+        .find(|(path, _)| *path == b"marker")
+        .map(|(_, resolved)| resolved);
+    assert_eq!(marker, Some(git_sprout::attributes::Resolved::Unspecified));
+}
