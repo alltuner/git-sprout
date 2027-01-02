@@ -11,11 +11,17 @@ use differential::flags;
 /// `attrs-assumed` and `attrs-filtered` do the same for a tracked one whose working copy
 /// holds other rules than its blob, changed under `--assume-unchanged` in the first and
 /// kept clean by a filter in the second.
+///
+/// `attrs-text-values` runs under `core.autocrlf=true`. Its paths marked `-text`,
+/// `-crlf` or `text=foo -crlf` are binary to git, so a checkout writes them as stored
+/// and they are cloned, while its paths marked `text=unset` or `crlf=unset`, which
+/// `git check-attr` prints the same way, or `text=foo crlf` are converted and left to git.
 const ACCELERATED: &[&str] = &[
     "text-heavy",
     "attrs-untracked",
     "attrs-assumed",
     "attrs-filtered",
+    "attrs-text-values",
 ];
 
 /// Fixtures where cloning is expected to fire on nothing at all.
